@@ -57,7 +57,8 @@ export interface PaymentMethod {
 
 export interface EventListResponse {
 	data: EventListItem[];
-	meta: { current_page: number; last_page: number; total: number; per_page: number };
+	/** total_event: jumlah seluruh event, saat `total` hanya menghitung hasil filter. */
+	meta: { current_page: number; last_page: number; total: number; per_page: number; total_event?: number };
 }
 
 export interface VoucherValidateResponse {
@@ -315,11 +316,13 @@ async function submitCheckout(body: CheckoutBody): Promise<CheckoutResult> {
 
 export const api = {
 	events: {
-		list: (params?: { search?: string; page?: number; per_page?: number }) => {
+		// beranda: hanya event yang dipilih admin untuk daftar Social Trip di beranda.
+		list: (params?: { search?: string; page?: number; per_page?: number; beranda?: boolean }) => {
 			const qs = new URLSearchParams();
 			if (params?.search) qs.set('search', params.search);
 			if (params?.page) qs.set('page', String(params.page));
 			if (params?.per_page) qs.set('per_page', String(params.per_page));
+			if (params?.beranda) qs.set('beranda', '1');
 			const query = qs.toString();
 			return apiFetch<EventListResponse>(`/api/events${query ? `?${query}` : ''}`);
 		},
