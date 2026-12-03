@@ -11,7 +11,7 @@ const navItems = [
 	{
 		navItems.map((item) => (
 			<a class:list={['flex flex-col items-center gap-1 flex-1 nav-item-active', item.active ? 'text-primary' : 'text-on-surface-variant']} href={item.href} aria-current={item.active ? 'page' : undefined}>
-				<span class="material-symbols-outlined text-[24px]" style={item.active ? "font-variation-settings: 'FILL' 1;" : undefined}>
+				<span aria-hidden="true" class="material-symbols-outlined text-[24px]" style={item.active ? "font-variation-settings: 'FILL' 1;" : undefined}>
 					{item.icon}
 				</span>
 				<span class="text-[10px] font-semibold">{item.label}</span>

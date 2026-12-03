@@ -2,11 +2,11 @@
 import Layout from '../../layouts/Layout.astro';
 ---
 
-<Layout title="Pembayaran Gagal | Zillenial Action">
+<Layout title="Pembayaran Gagal | Zillenial Action" noindex>
 	<div class="flex min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
 		<!-- Icon -->
 		<div class="mb-lg flex h-24 w-24 items-center justify-center rounded-full bg-error-container shadow-[0_8px_32px_-8px_rgba(186,26,26,0.2)]">
-			<span class="material-symbols-outlined text-[52px] text-error" data-icon="cancel">cancel</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[52px] text-error" data-icon="cancel">cancel</span>
 		</div>
 
 		<!-- Title -->
@@ -33,7 +33,7 @@ import Layout from '../../layouts/Layout.astro';
 				].map((reason) => (
 					<div class="flex items-start gap-sm rounded-xl bg-surface-container-low p-sm">
 						<span
-							class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-error"
+							aria-hidden="true" class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-error"
 							data-icon="error"
 						>
 							error
@@ -51,7 +51,7 @@ import Layout from '../../layouts/Layout.astro';
 			href="#"
 			id="retry-payment-link"
 			>
-				<span class="material-symbols-outlined text-[18px]" data-icon="refresh">refresh</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="refresh">refresh</span>
 				Coba Bayar Lagi
 			</a>
 			<a
@@ -65,7 +65,7 @@ import Layout from '../../layouts/Layout.astro';
 		<!-- Contact -->
 		<p class="mt-md text-body-sm text-on-surface-variant">
 			Butuh bantuan?
-			<a class="font-bold text-primary underline" href="https://wa.me/62" target="_blank" rel="noopener">
+			<a class="font-bold text-primary underline" href="https://wa.me/6282121392363" target="_blank" rel="noopener" id="failed-help-link">
 				Hubungi kami via WhatsApp
 			</a>
 		</p>
@@ -73,25 +73,19 @@ import Layout from '../../layouts/Layout.astro';
 </Layout>
 
 <script>
-	const params = new URLSearchParams(window.location.search);
-	const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-	const orderId = params.get('order_id') ?? '—';
-	const accessToken =
-		hashParams.get('token') ??
-		params.get('token') ??
-		(orderId !== '—' ? sessionStorage.getItem(`payment_access_token_${orderId}`) : '') ??
-		'';
-	const el = document.getElementById('failed-order-id');
-	if (el) el.textContent = orderId;
+	import { byId, setText } from '../../lib/dom';
+	import { paymentUrl, readPaymentParams } from '../../lib/payment/urls';
 
-	const retryLink = document.getElementById('retry-payment-link');
-	if (retryLink instanceof HTMLAnchorElement) {
-		if (orderId !== '—') {
-			const retryParams = new URLSearchParams({ order_id: orderId });
-			const retryHash = accessToken ? `#token=${encodeURIComponent(accessToken)}` : '';
-			retryLink.href = `/payment?${retryParams.toString()}${retryHash}`;
-		} else {
-			retryLink.href = '/events';
-		}
+	const { orderId, accessToken } = readPaymentParams();
+	setText('failed-order-id', orderId || '—');
+
+	// Sertakan nomor pesanan supaya admin langsung tahu transaksi mana yang bermasalah.
+	const helpLink = byId<HTMLAnchorElement>('failed-help-link');
+	if (helpLink && orderId) {
+		const text = `Halo Zillenial Action, pembayaran saya gagal. No. pesanan: ${orderId}`;
+		helpLink.href = `${helpLink.href}?text=${encodeURIComponent(text)}`;
 	}
+
+	const retryLink = byId<HTMLAnchorElement>('retry-payment-link');
+	if (retryLink) retryLink.href = orderId ? paymentUrl('/payment', orderId, accessToken) : '/events';
 </script>

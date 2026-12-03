@@ -1,41 +1,49 @@
 ---
-import type { EventDetail } from '../../data/events';
-
-interface Props {
-	event: EventDetail;
-}
-
-const { event } = Astro.props;
+// Agenda diisi di browser (pages/events/detail.astro). Bila admin menandai hari di label waktu
+// ("Hari Kedua - 07.00"), agenda dikelompokkan per hari dalam <details>; selain itu tampil datar.
+const timelineClass =
+	"relative space-y-sm before:absolute before:left-[17px] before:top-2 before:h-[calc(100%-16px)] before:w-px before:bg-outline-variant before:content-['']";
 ---
 
-<section class={event.agenda.length ? '' : 'hidden'} data-reveal-scope data-agenda-section>
+<section class="hidden" data-reveal-scope data-agenda-section>
 	<h2 class="mb-md font-headline-md text-headline-md text-on-background" data-reveal>Agenda event</h2>
-	<div class="relative space-y-sm before:absolute before:left-[17px] before:top-2 before:h-[calc(100%-16px)] before:w-px before:bg-outline-variant" data-reveal-stagger data-agenda-list>
-		{
-			event.agenda.map((item) => (
-				<article class="relative flex gap-sm" data-reveal>
-					<div class="z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-[0_4px_14px_-6px_rgba(125,41,127,0.8)]">
-						<span class="material-symbols-outlined text-[18px]" data-icon="schedule">schedule</span>
-					</div>
-					<div class="flex-1 rounded-2xl bg-surface-container-lowest p-md">
-						<p class="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-primary" data-bind="timeLabel">{item.timeLabel}</p>
-						<h3 class="font-black leading-tight text-on-surface" data-bind="title">{item.title}</h3>
-						<p class="mt-1 text-body-sm text-on-surface-variant" data-bind="description">{item.description}</p>
-					</div>
-				</article>
-			))
-		}
-	</div>
-	<template data-agenda-tpl>
-		<article class="relative flex gap-sm" data-reveal>
-			<div class="z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-[0_4px_14px_-6px_rgba(125,41,127,0.8)]">
-				<span class="material-symbols-outlined text-[18px]" data-icon="schedule">schedule</span>
+	<div class="space-y-sm" data-agenda-list data-timeline-class={timelineClass}></div>
+
+	<template data-agenda-day-tpl>
+		<details class="agenda-day overflow-hidden rounded-2xl border border-outline-variant/40 bg-white shadow-[0_6px_18px_-14px_rgba(80,67,78,0.35)]">
+			<summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-sm px-md py-sm">
+				<span class="font-black text-on-surface" data-bind="label"></span>
+				<span class="flex items-center gap-xs text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant">
+					<span data-bind="count"></span>
+					<span aria-hidden="true" class="agenda-day-chevron material-symbols-outlined text-[20px] transition-transform">expand_more</span>
+				</span>
+			</summary>
+			<div class="px-sm pb-md pt-xs">
+				<div class={timelineClass} data-agenda-day-items></div>
 			</div>
-			<div class="flex-1 rounded-2xl bg-surface-container-lowest p-md">
+		</details>
+	</template>
+
+	<template data-agenda-tpl>
+		<article class="relative flex gap-sm">
+			<div class="z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-[0_4px_14px_-6px_rgba(125,41,127,0.8)]">
+				<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="schedule">schedule</span>
+			</div>
+			<div class="flex-1 rounded-2xl bg-surface-container-lowest px-md py-sm">
 				<p class="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-primary" data-bind="timeLabel"></p>
 				<h3 class="font-black leading-tight text-on-surface" data-bind="title"></h3>
-				<p class="mt-1 text-body-sm text-on-surface-variant" data-bind="description"></p>
+				<p class="mt-1 text-body-sm text-on-surface-variant empty:hidden" data-bind="description"></p>
 			</div>
 		</article>
 	</template>
 </section>
+
+<style is:global>
+	.agenda-day > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.agenda-day[open] .agenda-day-chevron {
+		transform: rotate(180deg);
+	}
+</style>

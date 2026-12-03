@@ -1,0 +1,86 @@
+# Dipakai Railpack (Railway) untuk menyajikan hasil build statis. Berkas ini menggantikan
+# Caddyfile bawaan Railpack dan diturunkan dari template-nya:
+# https://github.com/railwayapp/railpack/blob/main/core/providers/node/Caddyfile.template
+# Bedanya: header cache, header keamanan, dan alamat yang tidak dikenal mendapat 404.html
+# (bukan beranda).
+# {{.DIST_DIR}} diisi Railpack saat build.
+
+# global options
+{
+	admin off
+	persist_config off
+	auto_https off
+
+	log {
+		format json
+	}
+
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8 # trust railway's proxy
+	}
+}
+
+# site block, listens on the $PORT environment variable, automatically assigned by railway
+:{$PORT:80} {
+	log {
+		format json
+	}
+
+	respond /health 200
+
+	# Header keamanan. CSP lengkap (script-src, connect-src, dst.) ada di <meta> tiap halaman
+	# karena bergantung pada env saat build (src/lib/csp.ts); di sini hanya bagian yang tidak
+	# bisa dinyatakan lewat <meta>: larangan menampilkan situs di dalam frame.
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
+	# Berkas di /_astro/ memakai hash isi di namanya, jadi aman di-cache selamanya.
+	@hashed path /_astro/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+	# Gambar di public/ (logo, hero, favicon) bernama tetap: cache sehari.
+	@media {
+		path *.png *.jpg *.jpeg *.webp *.svg *.ico
+		not path /_astro/*
+	}
+	header @media Cache-Control "public, max-age=86400"
+
+	# Halaman HTML selalu dicek ulang ke server, supaya setelah deploy tidak merujuk berkas lama.
+	@pages {
+		not path /_astro/* *.png *.jpg *.jpeg *.webp *.svg *.ico
+	}
+	header @pages Cache-Control "no-cache"
+
+	root * {{.DIST_DIR}}
+
+	file_server {
+		hide .git
+		hide .env*
+	}
+
+	encode {
+		gzip
+		zstd
+	}
+
+	# Situs multi-halaman: tanpa fallback ke index.html, alamat tak dikenal menjadi 404.
+	try_files {path} {path}.html {path}/index.html
+
+	handle_errors {
+		@notfound expression `{err.status_code} == 404`
+		handle @notfound {
+			root * {{.DIST_DIR}}
+			# Jawaban 404 tidak boleh ikut ter-cache seperti gambar.
+			header Cache-Control "no-cache"
+			rewrite * /404.html
+			file_server
+		}
+	}
+}

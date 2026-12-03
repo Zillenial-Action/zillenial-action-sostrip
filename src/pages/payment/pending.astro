@@ -2,11 +2,11 @@
 import Layout from '../../layouts/Layout.astro';
 ---
 
-<Layout title="Menunggu Pembayaran | Zillenial Action">
+<Layout title="Menunggu Pembayaran | Zillenial Action" noindex>
 	<div class="flex min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
 		<!-- Icon -->
 		<div class="mb-lg flex h-24 w-24 items-center justify-center rounded-full bg-warning-container shadow-[0_8px_32px_-8px_rgba(245,158,11,0.3)]">
-			<span class="material-symbols-outlined text-[52px] text-warning" data-icon="schedule">schedule</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[52px] text-warning" data-icon="schedule">schedule</span>
 		</div>
 
 		<!-- Title -->
@@ -22,8 +22,8 @@ import Layout from '../../layouts/Layout.astro';
 		</div>
 
 		<!-- Timer -->
-		<div class="mb-lg flex items-center gap-sm rounded-2xl border border-warning/30 bg-warning-container/30 px-md py-sm">
-			<span class="material-symbols-outlined text-[20px] text-warning" data-icon="timer">timer</span>
+		<div class="mb-lg hidden items-center gap-sm rounded-2xl border border-warning/30 bg-warning-container/30 px-md py-sm" id="pending-timer">
+			<span aria-hidden="true" class="material-symbols-outlined text-[20px] text-warning" data-icon="timer">timer</span>
 			<span class="text-sm text-on-surface-variant">Batas waktu: </span>
 			<span class="font-mono font-black text-warning" id="pending-countdown">—</span>
 		</div>
@@ -34,7 +34,7 @@ import Layout from '../../layouts/Layout.astro';
 			{
 				[
 					{ icon: 'smartphone', label: 'Buka aplikasi mobile banking atau e-wallet kamu.' },
-					{ icon: 'content_paste', label: 'Masukkan kode virtual account atau scan QR yang sudah dikirim ke email.' },
+					{ icon: 'content_paste', label: 'Tekan "Bayar Sekarang" untuk melihat lagi nomor virtual account atau QR pembayaranmu.' },
 					{ icon: 'check_circle', label: 'Konfirmasi pembayaran. Tiket akan dikirim otomatis setelah berhasil.' },
 				].map((step, i) => (
 					<div class="flex items-start gap-sm rounded-xl bg-surface-container-low p-sm">
@@ -54,7 +54,7 @@ import Layout from '../../layouts/Layout.astro';
 				type="button"
 				id="check-status-btn"
 			>
-				<span class="material-symbols-outlined text-[18px]" data-icon="sync">sync</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="sync">sync</span>
 				Cek Status Pembayaran
 			</button>
 			<p class="hidden text-center text-[11px] text-on-surface-variant" id="check-status-message" role="status" aria-live="polite"></p>
@@ -63,8 +63,8 @@ import Layout from '../../layouts/Layout.astro';
 				href="/payment"
 				id="retry-payment-link"
 			>
-				<span class="material-symbols-outlined text-[18px]" data-icon="payment">payment</span>
-				Bayar Sekarang
+				<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="payment">payment</span>
+				<span id="retry-payment-label">Bayar Sekarang</span>
 			</a>
 			<a
 				class="flex w-full items-center justify-center gap-sm rounded-2xl border border-outline-variant bg-white px-lg py-md text-sm font-black text-on-surface transition-all active:scale-[0.98]"
@@ -78,103 +78,82 @@ import Layout from '../../layouts/Layout.astro';
 
 <script>
 	import { api } from '../../lib/api';
+	import { byId, setBusy, setIdle, setText, toggleHidden } from '../../lib/dom';
+	import { formatCountdown, parseExpiry } from '../../lib/paymentDeadline';
+	import { paymentUrl, readPaymentParams, successUrl } from '../../lib/payment/urls';
 
-	const params = new URLSearchParams(window.location.search);
-	const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-	const orderIdParam = params.get('order_id')?.trim() ?? '';
-	const accessToken =
-		hashParams.get('token')?.trim() ??
-		params.get('token')?.trim() ??
-		sessionStorage.getItem(`payment_access_token_${orderIdParam}`) ??
-		'';
-	const orderId = orderIdParam || '—';
-	if (orderIdParam && accessToken) {
-		sessionStorage.setItem(`payment_access_token_${orderIdParam}`, accessToken);
-	}
-	const el = document.getElementById('pending-order-id');
-	if (el) el.textContent = orderId;
+	const { orderId, accessToken } = readPaymentParams();
+	const CHECK_IDLE = { icon: 'sync', label: 'Cek Status Pembayaran' } as const;
 
-	// Retry link preserves order_id
-	const retryLink = document.getElementById('retry-payment-link');
-	if (retryLink instanceof HTMLAnchorElement && orderIdParam) {
-		const retryParams = new URLSearchParams({ order_id: orderIdParam });
-		const retryHash = accessToken ? `#token=${encodeURIComponent(accessToken)}` : '';
-		retryLink.href = `/payment?${retryParams.toString()}${retryHash}`;
-	}
+	setText('pending-order-id', orderId || '—');
 
-	const paymentPath = (path) => {
-		const paymentParams = new URLSearchParams({ order_id: orderIdParam });
-		const paymentHash = accessToken ? `#token=${encodeURIComponent(accessToken)}` : '';
-		return `${path}?${paymentParams.toString()}${paymentHash}`;
+	const retryLink = byId<HTMLAnchorElement>('retry-payment-link');
+	if (retryLink && orderId) retryLink.href = paymentUrl('/payment', orderId, accessToken);
+
+	const goToResult = (status: 'Success' | 'Failed') => {
+		window.location.replace(status === 'Success' ? successUrl(orderId) : paymentUrl('/payment/failed', orderId, accessToken));
 	};
 
-	const checkStatusBtn = document.getElementById('check-status-btn');
-	const checkStatusMessage = document.getElementById('check-status-message');
-	const checkStatusDefaultHtml = '<span class="material-symbols-outlined text-[18px]" data-icon="sync">sync</span>Cek Status Pembayaran';
-
-	const setCheckStatusMessage = (message, tone = 'neutral') => {
-		if (!checkStatusMessage) return;
-		checkStatusMessage.textContent = message;
-		checkStatusMessage.classList.remove('hidden', 'text-on-surface-variant', 'text-error', 'text-primary');
-		checkStatusMessage.classList.add(tone === 'error' ? 'text-error' : tone === 'success' ? 'text-primary' : 'text-on-surface-variant');
+	const statusMessage = byId('check-status-message');
+	const setStatusMessage = (message: string, tone: 'neutral' | 'error' = 'neutral') => {
+		if (!statusMessage) return;
+		statusMessage.textContent = message;
+		statusMessage.classList.remove('hidden', 'text-on-surface-variant', 'text-error');
+		statusMessage.classList.add(tone === 'error' ? 'text-error' : 'text-on-surface-variant');
 	};
 
-	if (checkStatusBtn instanceof HTMLButtonElement) {
-		if (!orderIdParam) {
-			checkStatusBtn.disabled = true;
-			setCheckStatusMessage('No. pesanan tidak ditemukan.');
-		}
-
-		checkStatusBtn.addEventListener('click', async () => {
-			if (!orderIdParam) return;
-
-			let isRedirecting = false;
-			checkStatusBtn.disabled = true;
-			checkStatusBtn.setAttribute('aria-busy', 'true');
-			checkStatusBtn.innerHTML = '<span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span>Memeriksa...</span>';
-			setCheckStatusMessage('Memeriksa status pembayaran...');
-
-			try {
-				const res = await api.transaksi.status(orderIdParam, accessToken);
-				const status = res.data.status_pembayaran;
-
-				if (status === 'Success') {
-					isRedirecting = true;
-					window.location.href = `/payment/success?order_id=${encodeURIComponent(orderIdParam)}`;
-					return;
-				}
-
-				if (status === 'Failed') {
-					isRedirecting = true;
-					window.location.href = paymentPath('/payment/failed');
-					return;
-				}
-
-				setCheckStatusMessage('Pembayaran masih menunggu konfirmasi otomatis.');
-			} catch {
-				setCheckStatusMessage('Belum bisa cek status. Coba lagi sebentar.', 'error');
-			} finally {
-				if (!isRedirecting) {
-					checkStatusBtn.disabled = false;
-					checkStatusBtn.removeAttribute('aria-busy');
-					checkStatusBtn.innerHTML = checkStatusDefaultHtml;
-				}
+	const checkButton = byId<HTMLButtonElement>('check-status-btn');
+	if (checkButton && !orderId) {
+		checkButton.disabled = true;
+		setStatusMessage('No. pesanan tidak ditemukan.');
+	}
+	checkButton?.addEventListener('click', async () => {
+		if (!orderId) return;
+		setBusy(checkButton, 'Memeriksa...');
+		setStatusMessage('Memeriksa status pembayaran...');
+		try {
+			const status = (await api.transaksi.status(orderId, accessToken)).data.status_pembayaran;
+			if (status !== 'Pending') {
+				goToResult(status);
+				return;
 			}
+			setStatusMessage('Pembayaran masih menunggu konfirmasi otomatis.');
+		} catch {
+			setStatusMessage('Belum bisa cek status. Coba lagi sebentar.', 'error');
+		}
+		setIdle(checkButton, CHECK_IDLE);
+	});
+
+	// Hitung mundur memakai batas waktu asli dari backend (sama dengan halaman /payment).
+	// Bila batas waktunya tidak diketahui, baris timer tetap tersembunyi.
+	const startCountdown = (deadline: number) => {
+		toggleHidden(byId('pending-timer'), false, 'flex');
+		let interval = 0;
+		const tick = () => {
+			const remaining = deadline - Date.now();
+			if (remaining <= 0) {
+				window.clearInterval(interval);
+				setText('pending-countdown', 'Waktu habis');
+				// Nomor pembayaran lama tidak berlaku lagi; halaman /payment yang menjelaskannya.
+				setText('retry-payment-label', 'Lihat Pesanan');
+				return;
+			}
+			setText('pending-countdown', formatCountdown(remaining));
+		};
+		tick();
+		interval = window.setInterval(tick, 1000);
+	};
+
+	if (orderId) {
+		api.transaksi.status(orderId, accessToken).then((res) => {
+			if (res.data.status_pembayaran !== 'Pending') {
+				goToResult(res.data.status_pembayaran);
+				return;
+			}
+			const deadline = parseExpiry(res.data.payment_instructions?.expiry_time);
+			if (deadline !== null) startCountdown(deadline);
+		}).catch(() => {
+			// Tanpa data backend, halaman tetap berfungsi tanpa hitung mundur.
 		});
 	}
-
-	// Countdown
-	const storageKey = `payment_deadline_${orderId}`;
-	const deadline = Number(sessionStorage.getItem(storageKey)) || (Date.now() + 24 * 60 * 60 * 1000);
-	const countdownEl = document.getElementById('pending-countdown');
-	const tick = () => {
-		const remaining = deadline - Date.now();
-		if (remaining <= 0) { if (countdownEl) countdownEl.textContent = 'Kadaluarsa'; return; }
-		const h = Math.floor(remaining / 3600000).toString().padStart(2, '0');
-		const m = Math.floor((remaining % 3600000) / 60000).toString().padStart(2, '0');
-		const s = Math.floor((remaining % 60000) / 1000).toString().padStart(2, '0');
-		if (countdownEl) countdownEl.textContent = `${h}:${m}:${s}`;
-	};
-	tick();
-	setInterval(tick, 1000);
 </script>

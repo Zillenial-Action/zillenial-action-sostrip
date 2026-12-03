@@ -2,11 +2,11 @@
 import Layout from '../../layouts/Layout.astro';
 ---
 
-<Layout title="Pembayaran Berhasil | Zillenial Action">
+<Layout title="Pembayaran Berhasil | Zillenial Action" noindex>
 	<div class="flex min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
 		<!-- Icon -->
 		<div class="mb-lg flex h-24 w-24 items-center justify-center rounded-full bg-[#E8F5E9] shadow-[0_8px_32px_-8px_rgba(76,175,80,0.3)]">
-			<span class="material-symbols-outlined text-[52px] text-[#388E3C]" data-icon="check_circle">check_circle</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[52px] text-[#388E3C]" data-icon="check_circle">check_circle</span>
 		</div>
 
 		<!-- Title -->
@@ -32,7 +32,7 @@ import Layout from '../../layouts/Layout.astro';
 				].map((step) => (
 					<div class="flex items-start gap-sm rounded-xl bg-surface-container-low p-sm">
 						<span
-							class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary"
+							aria-hidden="true" class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary"
 							data-icon={step.icon}
 						>
 							{step.icon}
@@ -49,7 +49,7 @@ import Layout from '../../layouts/Layout.astro';
 				class="flex w-full items-center justify-center gap-sm rounded-2xl bg-primary px-lg py-md text-sm font-black text-on-primary shadow-[0_8px_24px_-8px_rgba(125,41,127,0.35)] transition-all active:scale-[0.98]"
 				href="/events"
 			>
-				<span class="material-symbols-outlined text-[18px]" data-icon="explore">explore</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="explore">explore</span>
 				Lihat Event Lain
 			</a>
 			<a
@@ -64,31 +64,26 @@ import Layout from '../../layouts/Layout.astro';
 
 <script>
 	import { api } from '../../lib/api';
+	import { setText } from '../../lib/dom';
+	import { readPaymentParams } from '../../lib/payment/urls';
 	import { trackPurchase } from '../../lib/pixel';
 
-	const params = new URLSearchParams(window.location.search);
-	const orderId = params.get('order_id') ?? '—';
-	const el = document.getElementById('success-order-id');
-	if (el) el.textContent = orderId;
+	// Token akses disimpan halaman /payment di sessionStorage; tanpa token hanya transaksi
+	// lama yang bisa dicek.
+	const { orderId, accessToken } = readPaymentParams();
+	setText('success-order-id', orderId || '—');
 
 	// Purchase hanya dikirim setelah backend memastikan status Success, bukan sekadar karena
-	// halaman ini dibuka. Token akses disimpan halaman /payment di sessionStorage.
+	// halaman ini dibuka.
 	const trackConfirmedPurchase = (attempt = 0) => {
-		if (!params.get('order_id')) return;
-		let token = '';
-		try {
-			token = sessionStorage.getItem('payment_access_token_' + orderId) ?? '';
-		} catch {
-			// Penyimpanan diblokir: coba tanpa token (hanya berhasil untuk transaksi lama).
-		}
-
-		api.transaksi.status(orderId, token).then((res) => {
+		if (!orderId) return;
+		api.transaksi.status(orderId, accessToken).then((res) => {
 			const data = res.data;
 			if (data.status_pembayaran === 'Success') {
 				trackPurchase({ id: String(data.event.id), name: data.event.name, value: data.total_pembayaran }, data.invoice);
 			} else if (data.status_pembayaran === 'Pending' && attempt < 10) {
 				// Webhook Midtrans bisa sedikit terlambat.
-				setTimeout(() => trackConfirmedPurchase(attempt + 1), 3000);
+				window.setTimeout(() => trackConfirmedPurchase(attempt + 1), 3000);
 			}
 		}).catch(() => {
 			// Tracking tidak boleh mengganggu halaman sukses.

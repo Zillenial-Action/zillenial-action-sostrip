@@ -28,6 +28,8 @@ export interface EventDetail {
 	status: string;
 	isSoldOut?: boolean;
 	image: string;
+	/** Poster ukuran kecil untuk kartu; sama dengan `image` bila thumbnail belum tersedia. */
+	thumb?: string;
 	imageAlt: string;
 	badgeLines?: [string, string];
 	summary: string;

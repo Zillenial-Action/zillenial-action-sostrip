@@ -6,7 +6,7 @@ import Icon from '../components/ui/Icon.astro';
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Fundraiser | Zillenial Action">
+<Layout title="Fundraiser | Zillenial Action" noindex>
 	<div class="grid min-h-[70vh] place-items-center text-on-surface-variant" data-fr-gate role="status">
 		<Icon name="spinner" />
 		<span class="sr-only">Memeriksa sesi...</span>
@@ -55,6 +55,7 @@ import Layout from '../layouts/Layout.astro';
 </Layout>
 
 <script>
+	import { formatDateMedium as date, formatRupiah as money } from '../lib/format';
 	import { ApiError, api, customerToken, type FundraiserProgram } from '../lib/api';
 	import { setNotice } from '../lib/auth-form';
 
@@ -67,8 +68,6 @@ import Layout from '../layouts/Layout.astro';
 	const retry = document.querySelector('[data-fr-retry]');
 	const message = document.querySelector('#fr-message');
 
-	const money = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
-	const date = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : 'Tanggal belum tersedia';
 	const setHidden = (node: Element | null, hidden: boolean) => node?.toggleAttribute('hidden', hidden);
 	const goToLogin = () => window.location.replace(`/auth/login?next=${encodeURIComponent('/fundraiser')}`);
 	const icon = (id: string) => document.querySelector<HTMLTemplateElement>(id)?.content.firstElementChild?.cloneNode(true) ?? null;

@@ -9,7 +9,7 @@ const { event } = Astro.props;
 ---
 
 <section class="relative overflow-hidden rounded-b-[40px] bg-primary text-white" data-reveal="fade">
-	<img alt={event.imageAlt} data-bind-alt="imageAlt" data-cover-src class="block h-auto w-full" src={event.image} data-bind-src="image" draggable="false" />
+	<img alt={event.imageAlt} data-bind-alt="imageAlt" data-cover-src class="block h-auto w-full" src={event.image} data-bind-src="image" fetchpriority="high" decoding="async" draggable="false" />
 	{/* Overlay gradient sekaligus tombol untuk membuka cover sebagai lightbox. z default (di bawah kontrol z-10). */}
 	<button
 		type="button"
@@ -17,27 +17,28 @@ const { event } = Astro.props;
 		aria-label="Perbesar cover event"
 		class="absolute inset-0 cursor-zoom-in bg-gradient-to-b from-black/35 via-primary/20 to-primary/75 transition-colors duration-200 hover:from-black/45 hover:to-primary/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70"
 	></button>
-	<div class="pointer-events-none absolute bottom-14 right-gutter z-10 flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md animate-reveal delay-100">
-		<span class="material-symbols-outlined text-[15px]" data-icon="zoom_in">zoom_in</span>
+	{/* Di kanan atas (bawah tombol bagikan) supaya tidak bertumpuk dengan badge mitra/status di bawah. */}
+	<div class="pointer-events-none absolute right-gutter top-16 z-10 flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md animate-reveal delay-100">
+		<span aria-hidden="true" class="material-symbols-outlined text-[15px]" data-icon="zoom_in">zoom_in</span>
 		<span>Ketuk untuk perbesar</span>
 	</div>
 	<header class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-gutter py-sm">
 		<a
-			class="flex h-10 w-10 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition-all active:scale-95"
+			class="flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition-all active:scale-95"
 			href="/events"
 			id="detail-back-link"
 			aria-label="Kembali ke daftar event"
 		>
-			<span class="material-symbols-outlined text-[22px]" data-icon="arrow_back">arrow_back</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[22px]" data-icon="arrow_back">arrow_back</span>
 		</a>
 		<button
-			class="flex h-10 w-10 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition-all active:scale-95"
+			class="flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition-all active:scale-95"
 			type="button"
 			aria-label={`Bagikan ${event.title}`}
 			data-share-event
 			data-share-title={event.title}
 		>
-			<span class="material-symbols-outlined text-[22px]" data-icon="ios_share">ios_share</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[22px]" data-icon="ios_share">ios_share</span>
 		</button>
 	</header>
 	<div class="absolute inset-x-0 bottom-0 z-10 px-gutter pb-14 animate-reveal delay-100">
@@ -61,9 +62,9 @@ const { event } = Astro.props;
 		type="button"
 		data-cover-close
 		aria-label="Tutup"
-		class="absolute right-gutter top-sm z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition active:scale-95"
+		class="absolute right-gutter top-sm z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white backdrop-blur-md transition active:scale-95"
 	>
-		<span class="material-symbols-outlined text-[22px]">close</span>
+		<span aria-hidden="true" class="material-symbols-outlined text-[22px]">close</span>
 	</button>
 	<div data-cover-dismiss class="absolute inset-0 flex items-center justify-center p-gutter">
 		<img
@@ -95,70 +96,37 @@ const { event } = Astro.props;
 </style>
 
 <script>
+	import { createModal } from '../../lib/modal';
+
 	const setupCoverLightbox = () => {
-		const trigger = document.querySelector('[data-cover-trigger]');
-		const modal = document.getElementById('cover-modal');
+		const trigger = document.querySelector<HTMLButtonElement>('[data-cover-trigger]');
+		const modalEl = document.getElementById('cover-modal');
+		if (!trigger || !modalEl) return;
 
-		if (!(trigger instanceof HTMLButtonElement) || !modal) {
-			return;
-		}
-		if (trigger.dataset.coverReady === 'true') {
-			return;
-		}
-		trigger.dataset.coverReady = 'true';
+		const source = document.querySelector<HTMLImageElement>('[data-cover-src]');
+		const image = modalEl.querySelector<HTMLImageElement>('[data-cover-image]');
+		const dismiss = modalEl.querySelector('[data-cover-dismiss]');
 
-		const source = document.querySelector('[data-cover-src]');
-		const image = modal.querySelector('[data-cover-image]');
-		const backdrop = modal.querySelector('[data-cover-backdrop]');
-		const dismiss = modal.querySelector('[data-cover-dismiss]');
-		const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-		let lastFocus: Element | null = null;
-
-		const openModal = () => {
+		const modal = createModal(modalEl, {
+			animationMs: 300,
 			// Ambil gambar terkini dari cover (src sudah diisi CSR berdasarkan data event).
-			if (source instanceof HTMLImageElement && image instanceof HTMLImageElement) {
+			onOpen: () => {
+				if (!source || !image) return;
 				image.src = source.currentSrc || source.src;
 				image.alt = source.alt;
-			}
-			lastFocus = document.activeElement;
-			modal.classList.remove('hidden');
-			document.body.style.overflow = 'hidden';
-			requestAnimationFrame(() => {
-				modal.dataset.open = 'true';
-			});
-		};
+			},
+		});
 
-		const closeModal = () => {
-			modal.dataset.open = 'false';
-			document.body.style.overflow = '';
-			const finish = () => modal.classList.add('hidden');
-			if (prefersReduced()) {
-				finish();
-			} else {
-				window.setTimeout(finish, 300);
-			}
-			if (lastFocus instanceof HTMLElement) {
-				lastFocus.focus();
-			}
-		};
-
-		trigger.addEventListener('click', openModal);
-		backdrop?.addEventListener('click', closeModal);
+		trigger.addEventListener('click', modal.open);
+		modalEl.querySelector('[data-cover-backdrop]')?.addEventListener('click', modal.close);
 		// Klik area kosong (bukan gambar) menutup modal.
 		dismiss?.addEventListener('click', (e) => {
-			if (e.target === dismiss) closeModal();
+			if (e.target === dismiss) modal.close();
 		});
-		modal.querySelectorAll('[data-cover-close]').forEach((btn) => btn.addEventListener('click', closeModal));
-		document.addEventListener('keydown', (e) => {
-			if (e.key === 'Escape' && modal.dataset.open === 'true') {
-				closeModal();
-			}
-		});
+		modalEl.querySelectorAll('[data-cover-close]').forEach((btn) => btn.addEventListener('click', modal.close));
 	};
 
 	setupCoverLightbox();
-	document.addEventListener('astro:page-load', setupCoverLightbox);
 </script>
 
 {/* ── Modal bagikan event (bottom sheet) ─────────────────────────────────── */}
@@ -183,9 +151,9 @@ const { event } = Astro.props;
 					type="button"
 					data-share-close
 					aria-label="Tutup"
-					class="flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container active:scale-90"
+					class="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container active:scale-90"
 				>
-					<span class="material-symbols-outlined text-[20px]">close</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[20px]">close</span>
 				</button>
 			</div>
 
@@ -222,7 +190,7 @@ const { event } = Astro.props;
 
 			{/* Salin link */}
 			<div class="flex items-center gap-2 rounded-2xl border border-outline-variant/50 bg-surface-container-low py-2 pl-4 pr-2 focus-within:border-primary">
-				<span class="material-symbols-outlined shrink-0 text-[20px] text-on-surface-variant">link</span>
+				<span aria-hidden="true" class="material-symbols-outlined shrink-0 text-[20px] text-on-surface-variant">link</span>
 				<input
 					data-share-link
 					type="text"
@@ -236,7 +204,7 @@ const { event } = Astro.props;
 					data-share-copy
 					class="flex shrink-0 items-center gap-xs rounded-xl bg-primary px-4 py-2 text-sm font-black text-on-primary transition hover:bg-primary/90 active:scale-95"
 				>
-					<span class="material-symbols-outlined text-[16px]">content_copy</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[16px]">content_copy</span>
 					Salin
 				</button>
 			</div>
@@ -262,41 +230,34 @@ const { event } = Astro.props;
 </style>
 
 <script>
+	import { createModal } from '../../lib/modal';
+	import { currentEventSlug } from '../../lib/eventUrl';
+
 	const setupShareEvent = () => {
 		const shareButton = document.querySelector('[data-share-event]');
-		const modal = document.getElementById('share-modal');
+		const modalEl = document.getElementById('share-modal');
 
-		if (!(shareButton instanceof HTMLButtonElement) || !modal) {
+		if (!(shareButton instanceof HTMLButtonElement) || !modalEl) {
 			return;
 		}
-		if (shareButton.dataset.shareReady === 'true') {
-			return;
-		}
-		shareButton.dataset.shareReady = 'true';
-
-		const backdrop = modal.querySelector('[data-share-backdrop]');
-		const linkInput = modal.querySelector('[data-share-link]');
-		const copyBtn = modal.querySelector('[data-share-copy]');
-		const socialBtns = modal.querySelectorAll('[data-share-target]');
+		const backdrop = modalEl.querySelector('[data-share-backdrop]');
+		const linkInput = modalEl.querySelector('[data-share-link]');
+		const copyBtn = modalEl.querySelector('[data-share-copy]');
+		const socialBtns = modalEl.querySelectorAll('[data-share-target]');
 
 		// Link yang dibagikan membawa UTM sesuai tujuan supaya pembelian dari sana
 		// terbaca di Laporan UTM. UTM bawaan kunjungan si pembagi dibuang dulu.
 		const getUrl = (source: string): string => {
-			const url = new URL(window.location.href);
-			[...url.searchParams.keys()]
-				.filter((key) => key.toLowerCase().startsWith('utm_'))
-				.forEach((key) => url.searchParams.delete(key));
-			url.hash = '';
+			const slug = currentEventSlug();
+			// Selalu bagikan alamat kanonik /events/<slug>: halaman itu yang punya preview
+			// (judul + poster) saat tautannya ditempel di WhatsApp atau media sosial.
+			const url = new URL(slug ? `/events/${encodeURIComponent(slug)}` : window.location.pathname, window.location.origin);
 			url.searchParams.set('utm_source', source);
 			url.searchParams.set('utm_medium', source === 'copy_link' ? 'share' : 'social');
-			const slug = url.searchParams.get('slug');
-			if (slug) {
-				url.searchParams.set('utm_campaign', slug);
-			}
+			if (slug) url.searchParams.set('utm_campaign', slug);
 			return url.toString();
 		};
 		const getTitle = () => shareButton.dataset.shareTitle ?? document.title;
-		const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 		// WhatsApp & Facebook punya web share intent; Instagram & TikTok tidak (di-handle terpisah).
 		const buildShareUrl = (target: string, url: string, title: string): string => {
@@ -325,42 +286,16 @@ const { event } = Astro.props;
 			return false;
 		};
 
-		let lastFocus: Element | null = null;
-
-		const openModal = () => {
-			lastFocus = document.activeElement;
-			if (linkInput instanceof HTMLInputElement) {
-				linkInput.value = getUrl('copy_link');
-			}
-			modal.classList.remove('hidden');
-			document.body.style.overflow = 'hidden';
-			requestAnimationFrame(() => {
-				modal.dataset.open = 'true';
-			});
-		};
-
-		const closeModal = () => {
-			modal.dataset.open = 'false';
-			document.body.style.overflow = '';
-			const finish = () => modal.classList.add('hidden');
-			if (prefersReduced()) {
-				finish();
-			} else {
-				window.setTimeout(finish, 300);
-			}
-			if (lastFocus instanceof HTMLElement) {
-				lastFocus.focus();
-			}
-		};
-
-		shareButton.addEventListener('click', openModal);
-		backdrop?.addEventListener('click', closeModal);
-		modal.querySelectorAll('[data-share-close]').forEach((btn) => btn.addEventListener('click', closeModal));
-		document.addEventListener('keydown', (e) => {
-			if (e.key === 'Escape' && modal.dataset.open === 'true') {
-				closeModal();
-			}
+		const modal = createModal(modalEl, {
+			animationMs: 300,
+			onOpen: () => {
+				if (linkInput instanceof HTMLInputElement) linkInput.value = getUrl('copy_link');
+			},
 		});
+
+		shareButton.addEventListener('click', modal.open);
+		backdrop?.addEventListener('click', modal.close);
+		modalEl.querySelectorAll('[data-share-close]').forEach((btn) => btn.addEventListener('click', modal.close));
 
 		socialBtns.forEach((btn) => {
 			btn.addEventListener('click', async () => {
@@ -404,5 +339,4 @@ const { event } = Astro.props;
 	};
 
 	setupShareEvent();
-	document.addEventListener('astro:page-load', setupShareEvent);
 </script>

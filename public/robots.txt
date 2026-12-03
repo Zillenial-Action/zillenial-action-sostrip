@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /akun
+Disallow: /auth/
+Disallow: /checkout/
+Disallow: /fundraiser
+Disallow: /payment
