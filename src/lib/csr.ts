@@ -79,6 +79,16 @@ export function renderList<T extends Data>(
 	});
 }
 
+/** Clone satu item dari <template>, isi dengan `data`, dan kembalikan node-nya (null bila template tidak ada). */
+export function cloneTemplate(tplSelector: string, data: Data = {}): HTMLElement | null {
+	const tpl = document.querySelector<HTMLTemplateElement>(tplSelector);
+	if (!tpl?.content.firstElementChild) return null;
+	const node = tpl.content.firstElementChild.cloneNode(true) as HTMLElement;
+	bind(node, data);
+	reveal(node);
+	return node;
+}
+
 // Node hasil clone ditambahkan setelah IntersectionObserver reveal berjalan,
 // jadi langsung tandai terlihat agar tidak tersembunyi (opacity:0 dari data-reveal).
 function reveal(node: HTMLElement): void {
@@ -154,6 +164,31 @@ export function setRichHtml(el: Element, html: string): void {
 export function isBlankHtml(html: string): boolean {
 	const doc = new DOMParser().parseFromString(html, 'text/html');
 	return !doc.body.textContent?.trim() && !doc.body.querySelector('img');
+}
+
+/**
+ * Tampilkan kegagalan memuat data beserta tombol "Coba lagi". Dipakai supaya gangguan
+ * jaringan tidak terbaca sebagai "belum ada event".
+ */
+export function renderLoadError(container: HTMLElement, message: string, onRetry: () => void, onDark = false): void {
+	const wrap = document.createElement('div');
+	wrap.className = 'flex flex-col items-center gap-sm py-lg text-center';
+	wrap.setAttribute('role', 'alert');
+
+	const text = document.createElement('p');
+	text.className = `text-sm ${onDark ? 'text-white' : 'text-on-surface-variant'}`;
+	text.textContent = message;
+
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.className = `inline-flex min-h-11 items-center justify-center rounded-full px-lg text-sm font-black ${
+		onDark ? 'bg-white text-primary' : 'bg-primary text-white'
+	}`;
+	button.textContent = 'Coba lagi';
+	button.addEventListener('click', onRetry, { once: true });
+
+	wrap.append(text, button);
+	container.replaceChildren(wrap);
 }
 
 /** Baca nilai query string dari URL saat ini. */

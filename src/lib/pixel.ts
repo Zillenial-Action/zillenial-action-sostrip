@@ -1,5 +1,6 @@
-// Meta & TikTok pixel. Base code + PageView dimuat oleh components/TrackingPixels.astro;
-// helper di sini hanya mengirim event, dan diam saja bila pixel tidak aktif (ID env kosong).
+// Meta & TikTok pixel. `initPixels()` memuat base code dan mengirim PageView; helper lain
+// mengirim event berikutnya. Semuanya diam saja bila pixel tidak aktif (ID env kosong).
+// Base code dimuat dari modul ini (bukan skrip inline) supaya CSP tidak perlu 'unsafe-inline'.
 //
 // Setiap event Meta juga punya pasangan dari server (Conversions API di backend). Keduanya
 // memakai event_id yang sama supaya Meta menghitungnya sekali:
@@ -15,12 +16,14 @@ declare global {
 	interface Window {
 		fbq?: (...args: unknown[]) => void;
 		ttq?: { track: (...args: unknown[]) => void };
-		/** event_id PageView halaman ini, dibuat TrackingPixels.astro. */
+		/** event_id PageView halaman ini, dibuat initPixels(). */
 		__zaPageViewId?: string;
 	}
 }
 
-const metaEnabled = Boolean(import.meta.env.PUBLIC_META_PIXEL_ID);
+const metaPixelId: string = import.meta.env.PUBLIC_META_PIXEL_ID ?? '';
+const tiktokPixelId: string = import.meta.env.PUBLIC_TIKTOK_PIXEL_ID ?? '';
+const metaEnabled = Boolean(metaPixelId);
 const backendUrl = (import.meta.env.PUBLIC_BACKEND_URL ?? '').replace(/\/$/, '');
 
 const FBC_KEY = 'za_fbc';
@@ -86,7 +89,95 @@ const newEventId = (prefix: string): string => {
 	return `${prefix}-${random}`;
 };
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- antrean pixel adalah API pihak ketiga tanpa tipe */
+
+/** Base code Meta Pixel: antrean `fbq` + pemuatan fbevents.js. */
+function loadMetaPixel(): void {
+	const w = window as any;
+	if (w.fbq) return;
+	const fbq: any = function (...args: unknown[]) {
+		if (fbq.callMethod) fbq.callMethod(...args);
+		else fbq.queue.push(args);
+	};
+	w.fbq = fbq;
+	if (!w._fbq) w._fbq = fbq;
+	fbq.push = fbq;
+	fbq.loaded = true;
+	fbq.version = '2.0';
+	fbq.queue = [];
+
+	const script = document.createElement('script');
+	script.async = true;
+	script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+	document.head.appendChild(script);
+}
+
+/** Base code TikTok Pixel: antrean `ttq` + pemuatan events.js. */
+function loadTiktokPixel(pixelId: string): void {
+	const w = window as any;
+	const name = 'ttq';
+	w.TiktokAnalyticsObject = name;
+	const ttq: any = (w[name] = w[name] || []);
+	ttq.methods = [
+		'page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias',
+		'group', 'enableCookie', 'disableCookie', 'holdConsent', 'revokeConsent', 'grantConsent',
+	];
+	ttq.setAndDefer = (target: any, method: string) => {
+		target[method] = (...args: unknown[]) => {
+			target.push([method, ...args]);
+		};
+	};
+	ttq.methods.forEach((method: string) => ttq.setAndDefer(ttq, method));
+	ttq.instance = (id: string) => {
+		const instance = ttq._i[id] || [];
+		ttq.methods.forEach((method: string) => ttq.setAndDefer(instance, method));
+		return instance;
+	};
+	ttq.load = (id: string, options?: Record<string, unknown>) => {
+		const url = 'https://analytics.tiktok.com/i18n/pixel/events.js';
+		ttq._i = ttq._i || {};
+		ttq._i[id] = [];
+		ttq._i[id]._u = url;
+		ttq._t = ttq._t || {};
+		ttq._t[id] = Date.now();
+		ttq._o = ttq._o || {};
+		ttq._o[id] = options || {};
+
+		const script = document.createElement('script');
+		script.async = true;
+		script.src = `${url}?sdkid=${encodeURIComponent(id)}&lib=${name}`;
+		document.head.appendChild(script);
+	};
+
+	ttq.load(pixelId);
+	ttq.page();
+}
+
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+let pixelsReady = false;
+
+/** Muat pixel yang aktif dan kirim PageView. Aman dipanggil berkali-kali. */
+export const initPixels = (): void => {
+	if (pixelsReady || typeof window === 'undefined') return;
+	pixelsReady = true;
+	try {
+		if (metaPixelId) {
+			loadMetaPixel();
+			window.fbq?.('init', metaPixelId);
+			// event_id yang sama dipakai trackPageViewServer() untuk PageView dari server.
+			window.__zaPageViewId = newEventId('pv');
+			window.fbq?.('track', 'PageView', {}, { eventID: window.__zaPageViewId });
+		}
+		if (tiktokPixelId) loadTiktokPixel(tiktokPixelId);
+	} catch {
+		// Tracking tidak boleh mengganggu halaman.
+	}
+};
+
 const send = (metaEvent: string, tiktokEvent: string, params: PixelParams, eventId?: string) => {
+	// Skrip halaman bisa berjalan sebelum skrip layout; pastikan antrean pixel sudah ada.
+	initPixels();
 	try {
 		window.fbq?.('track', metaEvent, params, eventId ? { eventID: eventId } : undefined);
 		window.ttq?.track(tiktokEvent, params, eventId ? { event_id: eventId } : undefined);
@@ -112,7 +203,7 @@ const sendServer = (eventName: string, eventId: string, extra: Record<string, un
 };
 
 /**
- * Pasangan server dari PageView yang dikirim TrackingPixels.astro. Pada kunjungan pertama
+ * Pasangan server dari PageView yang dikirim initPixels(). Pada kunjungan pertama
  * cookie _fbp baru dibuat setelah pixel dimuat, jadi pengiriman ditunda sebentar.
  */
 export const trackPageViewServer = (): void => {

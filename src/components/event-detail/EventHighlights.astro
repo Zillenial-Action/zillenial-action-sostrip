@@ -18,7 +18,7 @@ const { event } = Astro.props;
 				event.highlights.map((highlight) => (
 					<div class="flex items-start gap-sm" data-reveal>
 						<div class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary">
-							<span class="material-symbols-outlined text-[16px]" data-icon="check">check</span>
+							<span aria-hidden="true" class="material-symbols-outlined text-[16px]" data-icon="check">check</span>
 						</div>
 						<p class="text-body-sm text-on-surface-variant" data-bind="text">{highlight}</p>
 					</div>
@@ -28,7 +28,7 @@ const { event } = Astro.props;
 		<template data-highlights-tpl>
 			<div class="flex items-start gap-sm" data-reveal>
 				<div class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary">
-					<span class="material-symbols-outlined text-[16px]" data-icon="check">check</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[16px]" data-icon="check">check</span>
 				</div>
 				<p class="text-body-sm text-on-surface-variant" data-bind="text"></p>
 			</div>

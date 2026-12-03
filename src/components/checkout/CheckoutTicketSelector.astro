@@ -8,20 +8,20 @@
 			<div class="flex items-center gap-sm">
 				<button
 					type="button"
-					class="flex h-9 w-9 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low text-on-surface transition-all active:scale-90 disabled:opacity-40"
+					class="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low text-on-surface transition-all active:scale-90 disabled:opacity-40"
 					aria-label="Kurangi jumlah tiket"
 					data-qty-minus
 				>
-					<span class="material-symbols-outlined text-[20px]" data-icon="remove">remove</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="remove">remove</span>
 				</button>
 				<span class="w-6 text-center text-base font-black text-on-surface" data-qty-display>1</span>
 				<button
 					type="button"
-					class="flex h-9 w-9 items-center justify-center rounded-full border border-primary bg-primary-container/20 text-primary transition-all active:scale-90 disabled:opacity-40"
+					class="flex h-11 w-11 items-center justify-center rounded-full border border-primary bg-primary-container/20 text-primary transition-all active:scale-90 disabled:opacity-40"
 					aria-label="Tambah jumlah tiket"
 					data-qty-plus
 				>
-					<span class="material-symbols-outlined text-[20px]" data-icon="add">add</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="add">add</span>
 				</button>
 			</div>
 		</div>
@@ -66,5 +66,4 @@
 	};
 
 	setupQty();
-	document.addEventListener('astro:page-load', setupQty);
 </script>

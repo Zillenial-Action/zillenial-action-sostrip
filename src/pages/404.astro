@@ -1,0 +1,43 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Halaman Tidak Ditemukan | Zillenial Action" noindex>
+	<div class="flex min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
+		<div class="mb-lg flex h-24 w-24 items-center justify-center rounded-full bg-surface-container-low">
+			<span aria-hidden="true" class="material-symbols-outlined text-[52px] text-primary">explore_off</span>
+		</div>
+
+		<h1 class="mb-sm font-headline-lg-mobile text-headline-lg-mobile text-on-background">Halaman tidak ditemukan</h1>
+		<p class="mb-xl max-w-xs text-body-md text-on-surface-variant">
+			Tautan yang kamu buka mungkin salah ketik atau sudah tidak tersedia.
+		</p>
+
+		<div class="w-full max-w-sm space-y-sm">
+			<a
+				class="flex min-h-12 w-full items-center justify-center rounded-2xl bg-primary px-lg text-sm font-black text-on-primary shadow-[0_8px_24px_-8px_rgba(125,41,127,0.35)] transition-all active:scale-[0.98]"
+				href="/events"
+			>
+				Lihat Semua Social Trip
+			</a>
+			<a
+				class="flex min-h-12 w-full items-center justify-center rounded-2xl border border-outline-variant bg-white px-lg text-sm font-black text-on-surface transition-all active:scale-[0.98]"
+				href="/"
+			>
+				Kembali ke Beranda
+			</a>
+		</div>
+	</div>
+</Layout>
+
+<script>
+	import { eventFallbackUrl, slugFromEventPath } from '../lib/eventUrl';
+
+	// /events/<slug> yang belum punya halaman (event dibuat setelah build terakhir) dibuka lewat
+	// halaman cadangan yang memuat datanya di browser. Query string (mis. UTM) ikut dibawa.
+	const slug = slugFromEventPath(window.location.pathname);
+	if (slug) {
+		const extra = window.location.search.replace(/^\?/, '');
+		window.location.replace(eventFallbackUrl(slug) + (extra ? `&${extra}` : ''));
+	}
+</script>

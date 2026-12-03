@@ -17,10 +17,10 @@ import SkeletonPaymentMethod from '../ui/SkeletonPaymentMethod.astro';
 			</div>
 			<button
 				type="button"
-				class="inline-flex shrink-0 items-center gap-xs rounded-full bg-primary px-sm py-xs text-xs font-black text-white shadow-[0_8px_18px_-12px_rgba(125,41,127,0.8)]"
+				class="inline-flex min-h-11 shrink-0 items-center gap-xs rounded-full bg-primary px-md py-xs text-xs font-black text-white shadow-[0_8px_18px_-12px_rgba(125,41,127,0.8)]"
 				data-open-modal="payment"
 			>
-				<span class="material-symbols-outlined text-[16px]" data-icon="payments">payments</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[16px]" data-icon="payments">payments</span>
 				Pilih
 			</button>
 		</div>
@@ -48,11 +48,11 @@ import SkeletonPaymentMethod from '../ui/SkeletonPaymentMethod.astro';
 				</div>
 				<button
 					type="button"
-					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant"
+					class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant"
 					data-close-modal="payment"
 					aria-label="Tutup"
 				>
-					<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
 				</button>
 			</div>
 
@@ -116,13 +116,12 @@ import SkeletonPaymentMethod from '../ui/SkeletonPaymentMethod.astro';
 </style>
 
 <script>
-	const setupPaymentModal = () => {
-		const modal = document.querySelector('[data-modal="payment"]');
-		const summary = document.querySelector('[data-payment-summary]');
+	import { createModal } from '../../lib/modal';
 
-		if (!(modal instanceof HTMLElement) || !(summary instanceof HTMLElement)) return;
-		if (modal.dataset.modalReady === 'true') return;
-		modal.dataset.modalReady = 'true';
+	const setupPaymentModal = () => {
+		const modalEl = document.querySelector<HTMLElement>('[data-modal="payment"]');
+		const summary = document.querySelector<HTMLElement>('[data-payment-summary]');
+		if (!modalEl || !summary) return;
 
 		const updateSummary = () => {
 			const checked = document.querySelector<HTMLInputElement>('[data-pm-radio]:checked');
@@ -130,49 +129,31 @@ import SkeletonPaymentMethod from '../ui/SkeletonPaymentMethod.astro';
 			summary.textContent = label ? `Dipilih: ${label}` : 'Belum dipilih. Pilih metode pembayaran sebelum lanjut bayar.';
 		};
 
-		const openModal = () => {
-			modal.classList.remove('hidden');
-			modal.setAttribute('aria-hidden', 'false');
-			document.body.style.overflow = 'hidden';
-			window.setTimeout(() => {
-				const checked = modal.querySelector<HTMLInputElement>('[data-pm-radio]:checked');
-				const first = modal.querySelector<HTMLInputElement>('[data-pm-radio]');
-				(checked ?? first)?.focus();
-			}, 50);
-		};
-
-		const closeModal = () => {
-			modal.classList.add('hidden');
-			modal.setAttribute('aria-hidden', 'true');
-			document.body.style.overflow = '';
-			updateSummary();
-		};
-
-		document.querySelectorAll('[data-open-modal="payment"]').forEach((btn) => {
-			btn.addEventListener('click', openModal);
+		const modal = createModal(modalEl, {
+			initialFocus: () =>
+				modalEl.querySelector<HTMLInputElement>('[data-pm-radio]:checked') ?? modalEl.querySelector<HTMLInputElement>('[data-pm-radio]'),
+			onClose: updateSummary,
 		});
-		document.querySelectorAll('[data-close-modal="payment"]').forEach((btn) => {
-			btn.addEventListener('click', closeModal);
-		});
+
+		document.querySelectorAll('[data-open-modal="payment"]').forEach((btn) => btn.addEventListener('click', modal.open));
+		document.querySelectorAll('[data-close-modal="payment"]').forEach((btn) => btn.addEventListener('click', modal.close));
 		document.querySelector('[data-confirm-payment-method]')?.addEventListener('click', () => {
 			if (!document.querySelector('[data-pm-radio]:checked')) {
 				window.toast.warning('Pilih metode pembayaran terlebih dahulu.', { title: 'Metode pembayaran' });
 				return;
 			}
-			closeModal();
+			modal.close();
 		});
 		document.addEventListener('change', (e) => {
 			if (e.target instanceof HTMLInputElement && e.target.matches('[data-pm-radio]')) updateSummary();
 		});
 		document.addEventListener('checkout:payment-methods-rendered', updateSummary);
 		document.addEventListener('checkout:open-modal', (e) => {
-			const detail = (e as CustomEvent<{ name: string }>).detail;
-			if (detail.name === 'payment') openModal();
+			if ((e as CustomEvent<{ name: string }>).detail.name === 'payment') modal.open();
 		});
 
 		updateSummary();
 	};
 
 	setupPaymentModal();
-	document.addEventListener('astro:page-load', setupPaymentModal);
 </script>

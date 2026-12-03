@@ -1,177 +1,74 @@
 ---
+// Form data peserta, tampil langsung di halaman checkout. Jumlah blok mengikuti jumlah tiket
+// (event `checkout:qty-change`); blok yang tersembunyi tidak ikut divalidasi maupun dikirim.
+const labelClass = 'mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant';
+const controlClass =
+	'min-h-11 w-full rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+const iconClass =
+	'material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant';
+
+const textFields = [
+	{ key: 'name', label: 'Nama lengkap', type: 'text', icon: 'person', placeholder: 'Masukkan nama lengkap', autocomplete: 'name' },
+	{ key: 'email', label: 'Email', type: 'email', icon: 'mail', placeholder: 'email@kamu.com', autocomplete: 'email', inputmode: 'email' },
+	{ key: 'phone', label: 'No. WhatsApp', type: 'tel', icon: 'phone', placeholder: '08xxxxxxxxxx', autocomplete: 'tel', inputmode: 'tel' },
+] as const;
 ---
 
-<section data-reveal-scope data-form-section>
-	<div
-		class="rounded-2xl border border-outline-variant/40 bg-white p-md shadow-[0_6px_18px_-14px_rgba(80,67,78,0.35)]"
-		data-reveal
-	>
-		<div class="flex items-start justify-between gap-sm">
-			<div class="min-w-0 flex-1">
-				<p class="text-[10px] font-bold uppercase tracking-[0.08em] text-on-surface-variant">Data volunteer</p>
-				<h2 class="mt-0.5 font-headline-md text-headline-md text-on-surface">Informasi peserta</h2>
-				<p class="mt-xs text-body-sm text-on-surface-variant" data-volunteer-summary>
-					Belum diisi. Lengkapi data volunteer sebelum lanjut bayar.
-				</p>
-			</div>
-			<button
-				type="button"
-				class="inline-flex shrink-0 items-center gap-xs rounded-full bg-primary px-sm py-xs text-xs font-black text-white shadow-[0_8px_18px_-12px_rgba(125,41,127,0.8)]"
-				data-open-modal="volunteer"
-			>
-				<span class="material-symbols-outlined text-[16px]" data-icon="edit">edit</span>
-				Isi Data
-			</button>
-		</div>
+<section class="space-y-sm" data-reveal-scope data-form-section>
+	<div data-reveal>
+		<h2 class="font-headline-md text-headline-md text-on-background">Data peserta</h2>
+		<p class="mt-xs text-body-sm text-on-surface-variant">
+			Tiket dan konfirmasi Social Trip dikirim ke email dan WhatsApp ini. Semua kolom wajib diisi.
+		</p>
 	</div>
 
-	<div
-		class="fixed inset-0 z-50 hidden px-gutter py-lg"
-		data-modal="volunteer"
-		aria-hidden="true"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="volunteer-modal-title"
-	>
-		<button
-			type="button"
-			class="absolute inset-0 h-full w-full bg-black/45"
-			data-close-modal="volunteer"
-			aria-label="Tutup modal data volunteer"
-		></button>
-		<div class="relative mx-auto flex max-h-[85vh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl bg-background shadow-[0_24px_80px_-32px_rgba(0,0,0,0.55)]">
-			<div class="flex items-start justify-between gap-sm border-b border-outline-variant/30 bg-white px-md py-sm">
-				<div>
-					<p class="text-[10px] font-bold uppercase tracking-[0.08em] text-on-surface-variant">Data volunteer</p>
-					<h2 id="volunteer-modal-title" class="font-headline-md text-headline-md text-on-surface">Isi data volunteer</h2>
+	{
+		[1, 2, 3].map((num) => (
+			<fieldset
+				class="rounded-2xl border border-outline-variant/40 bg-white p-md shadow-[0_6px_18px_-14px_rgba(80,67,78,0.35)]"
+				data-attendee-block
+				data-attendee-index={num}
+				style={num > 1 ? 'display:none' : ''}
+			>
+				<legend class="sr-only">{num === 1 ? 'Volunteer pertama (kamu)' : `Volunteer ke-${num}`}</legend>
+				<div class="mb-md flex items-center gap-sm" aria-hidden="true">
+					<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-black text-white">
+						{num}
+					</span>
+					<p class="text-sm font-black text-on-surface">
+						{num === 1 ? 'Volunteer pertama (kamu)' : `Volunteer ke-${num}`}
+					</p>
 				</div>
-				<button
-					type="button"
-					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant"
-					data-close-modal="volunteer"
-					aria-label="Tutup"
-				>
-					<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
-				</button>
-			</div>
 
-			<div class="space-y-md overflow-y-auto p-md" data-reveal-stagger>
-		{
-			[1, 2, 3].map((num) => (
-				<div
-					class="rounded-2xl border border-outline-variant/40 bg-white p-md shadow-[0_6px_18px_-14px_rgba(80,67,78,0.35)] transition-all"
-					data-attendee-block
-					data-attendee-index={num}
-					style={num > 1 ? 'display:none' : ''}
-					data-reveal
-				>
-					<div class="mb-md flex items-center gap-sm">
-						<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-black text-white">
-							{num}
-						</span>
-						<p class="text-sm font-black text-on-surface">
-							{num === 1 ? 'Volunteer pertama (kamu)' : `Volunteer ke-${num}`}
-						</p>
-					</div>
-
-					<div class="space-y-md">
+				<div class="space-y-md">
+					{textFields.map((field) => (
 						<div>
-							<label
-								class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-								for={`checkout-name-${num}`}
-							>
-								Nama lengkap <span class="text-error">*</span>
+							<label class={labelClass} for={`checkout-${field.key}-${num}`}>
+								{field.label}
 							</label>
 							<div class="relative">
-								<span
-									class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-									data-icon="person"
-								>
-									person
-								</span>
+								<span aria-hidden="true" class={iconClass}>{field.icon}</span>
 								<input
-									class="w-full rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-									id={`checkout-name-${num}`}
-									name={`attendees[${num - 1}][name]`}
-									type="text"
-									placeholder="Masukkan nama lengkap"
+									class={controlClass}
+									id={`checkout-${field.key}-${num}`}
+									name={`attendees[${num - 1}][${field.key}]`}
+									type={field.type}
+									inputmode={'inputmode' in field ? field.inputmode : undefined}
+									placeholder={field.placeholder}
 									required={num === 1}
-									autocomplete={num === 1 ? 'name' : 'off'}
+									autocomplete={num === 1 ? field.autocomplete : 'off'}
 									data-attendee-field
 								/>
 							</div>
 						</div>
-
-						<div>
-							<label
-								class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-								for={`checkout-email-${num}`}
-							>
-								Email <span class="text-error">*</span>
-							</label>
-							<div class="relative">
-								<span
-									class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-									data-icon="mail"
-								>
-									mail
-								</span>
-								<input
-									class="w-full rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-									id={`checkout-email-${num}`}
-									name={`attendees[${num - 1}][email]`}
-									type="email"
-									placeholder="email@kamu.com"
-									required={num === 1}
-									autocomplete={num === 1 ? 'email' : 'off'}
-									data-attendee-field
-								/>
-							</div>
-						</div>
+					))}
 
 					<div>
-						<label
-							class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-							for={`checkout-phone-${num}`}
-						>
-							No. WhatsApp <span class="text-error">*</span>
-						</label>
+						<label class={labelClass} for={`checkout-gender-${num}`}>Jenis kelamin</label>
 						<div class="relative">
-							<span
-								class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-								data-icon="phone"
-							>
-								phone
-							</span>
-							<input
-								class="w-full rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-								id={`checkout-phone-${num}`}
-								name={`attendees[${num - 1}][phone]`}
-								type="tel"
-								placeholder="08xxxxxxxxxx"
-								required={num === 1}
-								autocomplete={num === 1 ? 'tel' : 'off'}
-								data-attendee-field
-							/>
-						</div>
-					</div>
-
-					<div>
-						<label
-							class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-							for={`checkout-gender-${num}`}
-						>
-							Jenis kelamin <span class="text-error">*</span>
-						</label>
-						<div class="relative">
-							<span
-								class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-								data-icon="wc"
-							>
-								wc
-							</span>
+							<span aria-hidden="true" class={iconClass}>wc</span>
 							<select
-								class="w-full appearance-none rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+								class={`${controlClass} appearance-none`}
 								id={`checkout-gender-${num}`}
 								name={`attendees[${num - 1}][jenis_kelamin]`}
 								required={num === 1}
@@ -185,21 +82,11 @@
 					</div>
 
 					<div>
-						<label
-							class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-							for={`checkout-domisili-${num}`}
-						>
-							Domisili <span class="text-error">*</span>
-						</label>
+						<label class={labelClass} for={`checkout-domisili-${num}`}>Domisili</label>
 						<div class="relative">
-							<span
-								class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-								data-icon="location_city"
-							>
-								location_city
-							</span>
+							<span aria-hidden="true" class={iconClass}>location_city</span>
 							<input
-								class="w-full rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+								class={controlClass}
 								id={`checkout-domisili-${num}`}
 								name={`attendees[${num - 1}][domisili]`}
 								type="text"
@@ -213,24 +100,14 @@
 						</div>
 					</div>
 
-					<!-- Hanya tampil untuk event yang menyediakan baju (ada_baju). Select tetap disabled
-					     selama tersembunyi agar tidak ikut validasi. -->
+					{/* Hanya tampil untuk event yang menyediakan baju (ada_baju). Select tetap disabled
+					    selama tersembunyi agar tidak ikut validasi. */}
 					<div class="hidden" data-shirt-field>
-						<label
-							class="mb-xs block text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant"
-							for={`checkout-shirt-${num}`}
-						>
-							Ukuran baju <span class="text-error">*</span>
-						</label>
+						<label class={labelClass} for={`checkout-shirt-${num}`}>Ukuran baju</label>
 						<div class="relative">
-							<span
-								class="material-symbols-outlined pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-								data-icon="checkroom"
-							>
-								checkroom
-							</span>
+							<span aria-hidden="true" class={iconClass}>checkroom</span>
 							<select
-								class="w-full appearance-none rounded-xl border border-outline-variant bg-surface-container-low py-sm pl-10 pr-sm text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+								class={`${controlClass} appearance-none`}
 								id={`checkout-shirt-${num}`}
 								name={`attendees[${num - 1}][ukuran_baju]`}
 								disabled
@@ -242,138 +119,38 @@
 						</div>
 					</div>
 				</div>
-				</div>
-			))
-		}
-
-		<p class="px-xs text-body-sm text-on-surface-variant" data-reveal>
-			<span class="font-bold text-error">*</span> Wajib diisi. Data digunakan untuk keperluan tiket dan konfirmasi
-			Social Trip.
-		</p>
-			</div>
-
-			<div class="flex gap-sm border-t border-outline-variant/30 bg-white px-md py-sm">
-				<button
-					type="button"
-					class="flex min-h-11 flex-1 items-center justify-center rounded-full border border-outline-variant bg-white px-md text-sm font-black text-on-surface"
-					data-close-modal="volunteer"
-				>
-					Nanti
-				</button>
-				<button
-					type="button"
-					class="flex min-h-11 flex-1 items-center justify-center rounded-full bg-primary px-md text-sm font-black text-white"
-					data-save-volunteer
-				>
-					Simpan
-				</button>
-			</div>
-		</div>
-	</div>
+			</fieldset>
+		))
+	}
 </section>
 
 <script>
 	const setupAttendeeBlocks = () => {
-		const modal = document.querySelector('[data-modal="volunteer"]');
-		const summary = document.querySelector('[data-volunteer-summary]');
-		const blocks = document.querySelectorAll('[data-attendee-block]');
-		if (!(modal instanceof HTMLElement) || !blocks.length) return;
-
-		if (modal.dataset.modalReady === 'true') return;
-		modal.dataset.modalReady = 'true';
-
-		let currentQty = 1;
-
-		const getVisibleBlocks = () => Array.from(blocks).filter((block) => {
-			if (!(block instanceof HTMLElement)) return false;
-			return Number(block.dataset.attendeeIndex) <= currentQty;
-		}) as HTMLElement[];
-
-		const updateSummary = () => {
-			if (!(summary instanceof HTMLElement)) return;
-			const names = getVisibleBlocks()
-				.map((block) => block.querySelector<HTMLInputElement>('[name$="[name]"]')?.value.trim() ?? '')
-				.filter(Boolean);
-
-			if (!names.length) {
-				summary.textContent = 'Belum diisi. Lengkapi data volunteer sebelum lanjut bayar.';
-				return;
-			}
-
-			const remaining = Math.max(0, currentQty - names.length);
-			summary.textContent = remaining > 0
-				? `${names.join(', ')}. ${remaining} data volunteer belum lengkap.`
-				: `${names.join(', ')}. Data volunteer lengkap.`;
-		};
-
-		const openModal = () => {
-			modal.classList.remove('hidden');
-			modal.setAttribute('aria-hidden', 'false');
-			document.body.style.overflow = 'hidden';
-			const firstInput = modal.querySelector<HTMLInputElement>('[data-attendee-field]');
-			window.setTimeout(() => firstInput?.focus(), 50);
-		};
-
-		const closeModal = () => {
-			modal.classList.add('hidden');
-			modal.setAttribute('aria-hidden', 'true');
-			document.body.style.overflow = '';
-			updateSummary();
-		};
+		const section = document.querySelector<HTMLElement>('[data-form-section]');
+		const blocks = Array.from(document.querySelectorAll<HTMLElement>('[data-attendee-block]'));
+		if (!section || !blocks.length || section.dataset.formReady === 'true') return;
+		section.dataset.formReady = 'true';
 
 		const showBlocks = (qty: number) => {
-			currentQty = qty;
 			blocks.forEach((block) => {
-				if (!(block instanceof HTMLElement)) return;
-				const idx = Number(block.dataset.attendeeIndex);
-				const visible = idx <= qty;
+				const visible = Number(block.dataset.attendeeIndex) <= qty;
 				block.style.display = visible ? '' : 'none';
-
-				// Toggle required on fields
+				// Blok tersembunyi tidak boleh menahan submit lewat validasi `required`.
 				block.querySelectorAll('[data-attendee-field]').forEach((field) => {
-					if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
-						// First block is always required; others only when visible
-						field.required = idx === 1 ? true : visible;
-					}
+					if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.required = visible;
 				});
 			});
-			updateSummary();
 		};
 
-		document.querySelectorAll('[data-open-modal="volunteer"]').forEach((btn) => {
-			btn.addEventListener('click', openModal);
-		});
-		document.querySelectorAll('[data-close-modal="volunteer"]').forEach((btn) => {
-			btn.addEventListener('click', closeModal);
-		});
-		document.querySelector('[data-save-volunteer]')?.addEventListener('click', () => {
-			const invalid = getVisibleBlocks()
-				.flatMap((block) => Array.from(block.querySelectorAll<HTMLInputElement>('[data-attendee-field]')))
-				.find((field) => !field.checkValidity());
-
-			if (invalid) {
-				invalid.reportValidity();
-				return;
-			}
-
-			closeModal();
-		});
-		modal.addEventListener('input', updateSummary);
-		modal.addEventListener('change', updateSummary);
-		document.addEventListener('checkout:open-modal', (e) => {
-			const detail = (e as CustomEvent<{ name: string }>).detail;
-			if (detail.name === 'volunteer') openModal();
-		});
 		document.addEventListener('checkout:qty-change', (e) => {
-			const qty = (e as CustomEvent<{ qty: number }>).detail.qty;
-			showBlocks(qty);
+			showBlocks((e as CustomEvent<{ qty: number }>).detail.qty);
 		});
 
 		// Dikirim halaman checkout setelah data event dimuat: tampilkan pilihan ukuran baju
 		// hanya bila event menyediakan baju.
 		document.addEventListener('checkout:shirt-sizes', (e) => {
 			const sizes = (e as CustomEvent<{ sizes: string[] }>).detail.sizes;
-			modal.querySelectorAll<HTMLElement>('[data-shirt-field]').forEach((wrapper) => {
+			section.querySelectorAll<HTMLElement>('[data-shirt-field]').forEach((wrapper) => {
 				const select = wrapper.querySelector<HTMLSelectElement>('[data-shirt-select]');
 				if (!select) return;
 
@@ -388,10 +165,8 @@
 			});
 		});
 
-		// Init
 		showBlocks(1);
 	};
 
 	setupAttendeeBlocks();
-	document.addEventListener('astro:page-load', setupAttendeeBlocks);
 </script>

@@ -15,7 +15,7 @@ const { event } = Astro.props;
 			<div class="absolute inset-0 opacity-25" style="background-image: radial-gradient(circle at 20% 20%, white 0 8%, transparent 9%), radial-gradient(circle at 70% 55%, white 0 7%, transparent 8%);"></div>
 			<div class="absolute inset-0 flex items-center justify-center">
 				<div class="flex h-16 w-16 items-center justify-center rounded-full bg-white text-primary shadow-[0_12px_28px_-14px_rgba(80,67,78,0.8)]">
-					<span class="material-symbols-outlined text-[34px]" data-icon="location_on">location_on</span>
+					<span aria-hidden="true" class="material-symbols-outlined text-[34px]" data-icon="location_on">location_on</span>
 				</div>
 			</div>
 		</div>
@@ -34,7 +34,7 @@ const { event } = Astro.props;
 				data-direction-link
 				aria-hidden={event.directionUrl ? 'false' : 'true'}
 			>
-				<span class="material-symbols-outlined text-[20px]" data-icon="directions">directions</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="directions">directions</span>
 				<span>Direction</span>
 			</a>
 			<p
@@ -51,7 +51,7 @@ const { event } = Astro.props;
 
 			<template data-notes-tpl>
 				<li class="flex gap-sm text-body-sm text-on-surface-variant">
-					<span class="material-symbols-outlined mt-0.5 text-[18px] text-primary" data-icon="info">info</span>
+					<span aria-hidden="true" class="material-symbols-outlined mt-0.5 text-[18px] text-primary" data-icon="info">info</span>
 					<span data-bind="text"></span>
 				</li>
 			</template>

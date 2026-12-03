@@ -6,8 +6,8 @@ import Layout from '../../layouts/Layout.astro';
 
 <Layout title="Semua Social Trip - Zillenial Action">
 	<header class="px-gutter pb-lg pt-16" data-reveal-scope>
-		<a class="mb-md inline-flex items-center gap-xs text-sm font-bold text-primary" href="/">
-			<span class="material-symbols-outlined text-[18px]" data-icon="arrow_back">arrow_back</span>
+		<a class="mb-xs inline-flex min-h-11 items-center gap-xs text-sm font-bold text-primary" href="/">
+			<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="arrow_back">arrow_back</span>
 			Kembali
 		</a>
 		<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-background" data-reveal>Semua Social Trip</h1>
@@ -17,10 +17,11 @@ import Layout from '../../layouts/Layout.astro';
 				type="search"
 				name="search"
 				placeholder="Cari Social Trip…"
-				class="flex-1 rounded-xl border border-outline-variant bg-surface-container-low px-sm py-xs text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+				aria-label="Cari Social Trip"
+				class="min-h-11 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-low px-sm py-xs text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
 				data-search-input
 			/>
-			<button type="submit" class="rounded-xl bg-primary px-md py-xs text-sm font-black text-white">Cari</button>
+			<button type="submit" class="min-h-11 rounded-xl bg-primary px-md py-xs text-sm font-black text-white">Cari</button>
 		</form>
 	</header>
 
@@ -33,15 +34,16 @@ import Layout from '../../layouts/Layout.astro';
 	</template>
 
 	<nav class="hidden justify-center gap-sm pb-20 px-gutter" data-events-pagination>
-		<a class="hidden rounded-xl border border-outline-variant px-md py-xs text-sm font-black text-primary" data-page-prev href="#">← Sebelumnya</a>
-		<a class="hidden rounded-xl bg-primary px-md py-xs text-sm font-black text-white" data-page-next href="#">Berikutnya →</a>
+		<a class="hidden min-h-11 items-center rounded-xl border border-outline-variant px-md py-xs text-sm font-black text-primary" data-page-prev href="#">← Sebelumnya</a>
+		<a class="hidden min-h-11 items-center rounded-xl bg-primary px-md py-xs text-sm font-black text-white" data-page-next href="#">Berikutnya →</a>
 	</nav>
 </Layout>
 
 <script>
 	import { api } from '../../lib/api';
+	import { eventUrl } from '../../lib/eventUrl';
 	import { mapListItemToEventDetail } from '../../lib/mappers';
-	import { renderList, queryParam } from '../../lib/csr';
+	import { renderList, renderLoadError, queryParam } from '../../lib/csr';
 
 	const buildHref = (page: number, search: string) => {
 		const qs = new URLSearchParams();
@@ -67,20 +69,26 @@ import Layout from '../../layouts/Layout.astro';
 			const meta = res.meta;
 
 			if (events.length === 0) {
-				main.innerHTML = '<p class="py-xl text-center text-on-surface-variant">Belum ada Social Trip yang tersedia.</p>';
+				const empty = document.createElement('p');
+				empty.className = 'py-xl text-center text-on-surface-variant';
+				empty.textContent = search
+					? `Tidak ada Social Trip yang cocok dengan "${search}".`
+					: 'Belum ada Social Trip yang tersedia.';
+				main.replaceChildren(empty);
 			} else {
 				renderList(
 					'[data-events-list]',
 					'[data-events-tpl]',
 					events.map((event) => ({
-						href: `/events/detail?slug=${encodeURIComponent(event.slug)}`,
-						image: event.image,
+						href: eventUrl(event.slug),
+						image: event.thumb ?? event.image,
 						imageAlt: event.imageAlt,
 						category: event.category,
 						status: event.status,
 						title: event.title,
 						date: event.date,
 						location: event.location,
+						price: event.tickets[0]?.priceLabel ?? '',
 					})),
 				);
 			}
@@ -95,12 +103,14 @@ import Layout from '../../layouts/Layout.astro';
 				nav.classList.toggle('hidden', !hasPrev && !hasNext);
 				nav.classList.toggle('flex', hasPrev || hasNext);
 				prev.classList.toggle('hidden', !hasPrev);
+				prev.classList.toggle('inline-flex', hasPrev);
 				next.classList.toggle('hidden', !hasNext);
+				next.classList.toggle('inline-flex', hasNext);
 				prev.href = buildHref(meta.current_page - 1, search);
 				next.href = buildHref(meta.current_page + 1, search);
 			}
 		} catch {
-			main.innerHTML = '<p class="py-xl text-center text-on-surface-variant">Belum ada Social Trip yang tersedia.</p>';
+			renderLoadError(main, 'Daftar Social Trip belum bisa dimuat. Periksa koneksi lalu coba lagi.', load);
 		}
 	};
 
@@ -118,5 +128,4 @@ import Layout from '../../layouts/Layout.astro';
 
 	load();
 	setupSearch();
-	document.addEventListener('astro:page-load', () => { load(); setupSearch(); });
 </script>

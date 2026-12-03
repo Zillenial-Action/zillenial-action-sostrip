@@ -1,4 +1,7 @@
 ---
+// Kode voucher + rincian harga. Angka rincian diisi pages/checkout/detail.astro; komponen ini
+// mengurus validasi voucher dan memberi tahu halaman lewat event `checkout:voucher-applied`
+// dan `checkout:voucher-removed`.
 ---
 
 <div class="rounded-2xl border border-outline-variant/40 bg-white p-md shadow-[0_6px_18px_-14px_rgba(80,67,78,0.35)]" data-reveal-scope>
@@ -9,30 +12,43 @@
 			id="voucher-input"
 			type="text"
 			placeholder="Kode voucher"
-			class="flex-1 rounded-xl border border-outline-variant bg-surface px-sm py-xs text-sm uppercase tracking-widest focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+			autocomplete="off"
+			autocapitalize="characters"
+			class="min-h-11 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-sm py-xs text-sm uppercase tracking-widest focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-70"
 			aria-label="Kode voucher"
 		/>
 		<button
 			id="voucher-apply-btn"
 			type="button"
-			class="inline-flex items-center justify-center gap-xs rounded-xl bg-secondary px-md py-xs text-sm font-black text-on-secondary disabled:opacity-50"
+			class="inline-flex min-h-11 items-center justify-center gap-xs rounded-xl bg-secondary px-md py-xs text-sm font-black text-on-secondary disabled:opacity-50"
 		>
 			Pakai
+		</button>
+		<button
+			id="voucher-remove-btn"
+			type="button"
+			class="hidden min-h-11 items-center justify-center rounded-xl border border-outline-variant bg-white px-md py-xs text-sm font-black text-on-surface"
+		>
+			Hapus
 		</button>
 	</div>
 
 	<p id="voucher-msg" class="mt-xs hidden text-sm" aria-live="polite"></p>
 
-	<dl class="mt-md space-y-xs border-t border-outline-variant/30 pt-sm text-sm" data-price-summary hidden>
+	<dl class="mt-md space-y-xs border-t border-outline-variant/30 pt-sm text-sm" data-price-summary>
 		<div class="flex items-center justify-between gap-sm">
-			<dt class="text-on-surface-variant">Subtotal tiket</dt>
+			<dt class="text-on-surface-variant">Harga tiket <span class="text-xs" data-price-qty-label></span></dt>
 			<dd class="font-bold text-on-surface" data-price-subtotal>—</dd>
+		</div>
+		<div class="hidden items-center justify-between gap-sm" data-price-discount-row>
+			<dt class="text-on-surface-variant">Diskon voucher <span class="text-xs font-bold uppercase" data-price-discount-code></span></dt>
+			<dd class="font-bold text-[#2e7d32]" data-price-discount>—</dd>
 		</div>
 		<div class="hidden items-center justify-between gap-sm" data-price-fee-row>
 			<dt class="text-on-surface-variant">Biaya Layanan <span class="text-xs" data-price-fee-label></span></dt>
 			<dd class="font-bold text-on-surface" data-price-fee>—</dd>
 		</div>
-		<div class="flex items-center justify-between gap-sm">
+		<div class="flex items-center justify-between gap-sm border-t border-outline-variant/20 pt-xs">
 			<dt class="font-black text-on-surface">Total</dt>
 			<dd class="font-black text-primary" data-price-total>—</dd>
 		</div>
@@ -40,70 +56,120 @@
 </div>
 
 <script>
+	import { api, ApiError, type VoucherValidateResponse } from '../../lib/api';
+	import { setBusy, setIdle } from '../../lib/dom';
+
 	const setup = () => {
-		const btn = document.getElementById('voucher-apply-btn');
+		const applyBtn = document.getElementById('voucher-apply-btn');
+		const removeBtn = document.getElementById('voucher-remove-btn');
 		const input = document.getElementById('voucher-input');
 		const msg = document.getElementById('voucher-msg');
 		const form = document.querySelector('[data-checkout-form]');
 
-		if (!btn || !input || !msg || !(form instanceof HTMLElement)) return;
-		if (btn.dataset.voucherReady === 'true') return;
-		btn.dataset.voucherReady = 'true';
+		if (
+			!(applyBtn instanceof HTMLButtonElement) ||
+			!(removeBtn instanceof HTMLButtonElement) ||
+			!(input instanceof HTMLInputElement) ||
+			!msg ||
+			!(form instanceof HTMLElement)
+		) return;
+		if (applyBtn.dataset.voucherReady === 'true') return;
+		applyBtn.dataset.voucherReady = 'true';
 
-		const backendUrl = (form.dataset.backendUrl ?? '').replace(/\/$/, '');
+		let appliedCode = '';
+		// Hanya hasil validasi terakhir yang dipakai bila jumlah tiket diubah berkali-kali.
+		let requestId = 0;
+
+		const currentQty = () => parseInt(form.querySelector<HTMLInputElement>('[data-qty-value]')?.value ?? '1', 10) || 1;
 
 		const showMsg = (text: string, ok: boolean) => {
 			msg.textContent = text;
-			msg.className = `mt-xs text-sm ${ok ? 'text-success' : 'text-error'}`;
-			if (ok) {
-				window.toast.success(text, { title: 'Voucher dipakai' });
-			} else {
-				window.toast.warning(text, { title: 'Voucher' });
+			msg.className = `mt-xs text-sm ${ok ? 'text-[#2e7d32]' : 'text-error'}`;
+		};
+
+		const setApplied = (applied: boolean) => {
+			input.disabled = applied;
+			applyBtn.classList.toggle('hidden', applied);
+			applyBtn.classList.toggle('inline-flex', !applied);
+			removeBtn.classList.toggle('hidden', !applied);
+			removeBtn.classList.toggle('inline-flex', applied);
+		};
+
+		const removeVoucher = (reason = '') => {
+			appliedCode = '';
+			requestId++;
+			input.value = '';
+			setApplied(false);
+			msg.textContent = reason;
+			msg.className = reason ? 'mt-xs text-sm text-error' : 'mt-xs hidden text-sm';
+			document.dispatchEvent(new CustomEvent('checkout:voucher-removed'));
+		};
+
+		/** Cek kode ke backend untuk jumlah tiket saat ini. `silent` dipakai saat validasi ulang otomatis. */
+		const validate = async (code: string, silent: boolean) => {
+			const id = ++requestId;
+			const qty = currentQty();
+			try {
+				// Backend menjawab 4xx untuk kode yang tidak berlaku; pesannya dipakai apa adanya.
+				const data = await api.voucher.validate({ code, event_id: Number(form.dataset.eventId ?? ''), jumlah_tiket: qty })
+					.catch((error: unknown): VoucherValidateResponse => {
+						if (error instanceof ApiError) return { success: false, message: error.message };
+						throw error;
+					});
+				if (id !== requestId) return;
+
+				if (!data.success) {
+					const text = data.message || 'Kode voucher tidak valid.';
+					if (silent) {
+						// Voucher yang tadinya berlaku tidak lagi cocok dengan jumlah tiket yang baru.
+						removeVoucher(`Voucher dilepas: ${text}`);
+						window.toast.warning(`Voucher ${code} tidak berlaku untuk ${qty} tiket.`, { title: 'Voucher dilepas' });
+					} else {
+						showMsg(text, false);
+						window.toast.warning(text, { title: 'Voucher' });
+					}
+					return;
+				}
+
+				const discount = data.discount_per_ticket ?? 0;
+				const text = `Voucher dipakai. Diskon Rp ${discount.toLocaleString('id-ID')} per tiket.`;
+				appliedCode = code;
+				setApplied(true);
+				showMsg(text, true);
+				if (!silent) window.toast.success(text, { title: 'Voucher dipakai' });
+				document.dispatchEvent(new CustomEvent('checkout:voucher-applied', {
+					detail: { discount_per_ticket: discount, code },
+				}));
+			} catch {
+				if (id !== requestId) return;
+				if (silent) {
+					// Tidak bisa memastikan voucher masih berlaku: lepas supaya total tidak menyesatkan.
+					removeVoucher('Voucher dilepas karena tidak bisa dicek ulang. Masukkan lagi kodenya.');
+				} else {
+					showMsg('Gagal menghubungi server. Coba lagi.', false);
+				}
 			}
 		};
 
-		btn.addEventListener('click', async () => {
-			const code = (input as HTMLInputElement).value.trim().toUpperCase();
+		applyBtn.addEventListener('click', async () => {
+			const code = input.value.trim().toUpperCase();
 			if (!code) { showMsg('Masukkan kode voucher terlebih dahulu.', false); return; }
 
-			const eventId = form.dataset.eventId ?? '';
-		const qtyEl = form.querySelector<HTMLInputElement>('[data-qty-value]');
-		const jumlahTiket = parseInt(qtyEl?.value ?? '1', 10);
+			setBusy(applyBtn, 'Mengecek...');
+			await validate(code, false);
+			setIdle(applyBtn, { label: 'Pakai' });
+		});
 
-			btn.setAttribute('disabled', 'true');
-			btn.setAttribute('aria-busy', 'true');
-			btn.innerHTML = '<span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span>Mengecek...</span>';
+		removeBtn.addEventListener('click', () => {
+			removeVoucher();
+			input.focus();
+		});
 
-			try {
-				const res = await fetch(`${backendUrl}/api/voucher/validate`, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-					body: JSON.stringify({ code, event_id: Number(eventId), jumlah_tiket: jumlahTiket }),
-				});
-				const data = await res.json() as { success?: boolean; discount_per_ticket?: number; message?: string };
-
-				if (!res.ok || !data.success) {
-					showMsg(data.message ?? 'Kode voucher tidak valid.', false);
-				} else {
-					showMsg(`Voucher berhasil! Diskon Rp ${(data.discount_per_ticket ?? 0).toLocaleString('id-ID')} per tiket.`, true);
-					document.dispatchEvent(new CustomEvent('checkout:voucher-applied', {
-						detail: { discount_per_ticket: data.discount_per_ticket ?? 0, code },
-					}));
-					(input as HTMLInputElement).disabled = true;
-					btn.setAttribute('aria-busy', 'false');
-					btn.textContent = 'Terpakai';
-					return;
-				}
-			} catch {
-				showMsg('Gagal menghubungi server. Coba lagi.', false);
-			}
-
-			btn.removeAttribute('disabled');
-			btn.removeAttribute('aria-busy');
-			btn.textContent = 'Pakai';
+		// Diskon dan kuota voucher bisa bergantung pada jumlah tiket: cek ulang saat jumlahnya berubah.
+		document.addEventListener('checkout:qty-change', () => {
+			if (appliedCode) void validate(appliedCode, true);
 		});
 	};
 
 	setup();
-	document.addEventListener('astro:page-load', setup);
 </script>

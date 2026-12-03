@@ -1,0 +1,35 @@
+---
+// Halaman event per slug, dibuat saat build supaya tiap event punya judul, deskripsi, dan
+// poster sendiri di preview tautan (WhatsApp, Instagram, hasil pencarian). Isi lengkapnya
+// (sisa tiket, agenda, dst.) tetap dimuat di browser agar selalu terbaru.
+import EventDetailPage from '../../components/event-detail/EventDetailPage.astro';
+import Layout from '../../layouts/Layout.astro';
+import type { EventListItem } from '../../lib/api';
+import { fetchEventsForBuild } from '../../lib/buildEvents';
+import { isEventSlug } from '../../lib/eventUrl';
+import { mapListItemToEventDetail } from '../../lib/mappers';
+
+export async function getStaticPaths() {
+	const events = await fetchEventsForBuild();
+	return events
+		.filter((event) => isEventSlug(event.slug))
+		.map((event) => ({ params: { slug: event.slug }, props: { event } }));
+}
+
+interface Props {
+	event: EventListItem;
+}
+
+const { event } = Astro.props;
+const preview = mapListItemToEventDetail(event);
+const price = preview.tickets[0]?.priceLabel ?? '';
+const description = [
+	`${preview.date} di ${preview.location}.`,
+	price ? `Tiket ${price === 'Gratis' ? 'gratis' : `mulai ${price}`}.` : '',
+	'Daftar Social Trip bersama Zillenial Action.',
+].filter(Boolean).join(' ');
+---
+
+<Layout title={`${event.name} | Social Trip Zillenial Action`} description={description} image={event.image ?? undefined}>
+	<EventDetailPage slug={event.slug} preview={preview} />
+</Layout>

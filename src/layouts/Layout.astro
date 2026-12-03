@@ -1,38 +1,70 @@
 ---
-import BottomNav from '../components/BottomNav.astro';
-import TrackingPixels from '../components/TrackingPixels.astro';
 import Toast from '../components/ui/Toast.astro';
+import { buildCsp } from '../lib/csp';
 import '../styles/global.css';
 
 interface Props {
 	title?: string;
+	description?: string;
+	/** Gambar preview tautan (URL absolut atau path di public/); default foto hero. */
+	image?: string;
+	/** Halaman yang tidak perlu muncul di mesin pencari (404, akun, pembayaran). */
+	noindex?: boolean;
 }
 
-const { title = 'Zillenial Action' } = Astro.props;
-const backendOrigin = import.meta.env.PUBLIC_BACKEND_URL ? new URL(import.meta.env.PUBLIC_BACKEND_URL).origin : '';
-// Domain pixel hanya dibuka di CSP bila pixel-nya aktif.
-const metaPixel = Boolean(import.meta.env.PUBLIC_META_PIXEL_ID);
-const tiktokPixel = Boolean(import.meta.env.PUBLIC_TIKTOK_PIXEL_ID);
-const pixelScriptSrc = [metaPixel && 'https://connect.facebook.net', tiktokPixel && 'https://analytics.tiktok.com'].filter(Boolean).join(' ');
-const pixelConnectSrc = [metaPixel && 'https://www.facebook.com https://connect.facebook.net', tiktokPixel && 'https://analytics.tiktok.com https://*.tiktok.com'].filter(Boolean).join(' ');
+const {
+	title = 'Zillenial Action',
+	description = 'Social Trip Zillenial Action: perjalanan relawan untuk mengajar, berbagi, dan mengenal budaya bersama volunteer lain. Lihat jadwal dan daftar di sini.',
+	image = '/header.jpg',
+	noindex = false,
+} = Astro.props;
+// Preview tautan (WhatsApp, Instagram, dll.) butuh URL absolut.
+const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : '';
+const ogImage = Astro.site ? new URL(image, Astro.site).href : image;
+const csp = buildCsp({
+	backendOrigin: import.meta.env.PUBLIC_BACKEND_URL ? new URL(import.meta.env.PUBLIC_BACKEND_URL).origin : '',
+	// Domain pixel hanya dibuka bila pixel-nya aktif.
+	metaPixel: Boolean(import.meta.env.PUBLIC_META_PIXEL_ID),
+	tiktokPixel: Boolean(import.meta.env.PUBLIC_TIKTOK_PIXEL_ID),
+	dev: import.meta.env.DEV,
+});
 ---
 
 <!doctype html>
-<html class="scroll-smooth" lang="id">
+<html class="scroll-smooth motion-ready" lang="id">
 	<head>
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1.0" name="viewport" />
-		<meta
-			http-equiv="Content-Security-Policy"
-			content={`default-src 'self'; script-src 'self' 'unsafe-inline' ${pixelScriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://zillenialaction.id ${backendOrigin} ${pixelConnectSrc}; frame-src 'none'; object-src 'none'; base-uri 'self';`}
-		/>
+		<meta http-equiv="Content-Security-Policy" content={csp} />
 		<title>{title}</title>
+		<meta name="description" content={description} />
+		{noindex && <meta name="robots" content="noindex" />}
+		{canonicalUrl && !noindex && <link rel="canonical" href={canonicalUrl} />}
+		<meta name="theme-color" content="#7d297f" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Social Trip Zillenial Action" />
+		<meta property="og:locale" content="id_ID" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={ogImage} />
+		{canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,600;0,700;0,900;1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet" />
 		<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
-		<script is:inline>
-			document.documentElement.classList.add('motion-ready');
-		</script>
-		<TrackingPixels />
+		{/* Animasi masuk butuh JavaScript untuk menampilkan isinya; tanpa JS langsung tampil. */}
+		<noscript>
+			<style is:inline>
+				.motion-ready [data-reveal],
+				.animate-reveal {
+					opacity: 1 !important;
+					transform: none !important;
+					animation: none !important;
+				}
+			</style>
+		</noscript>
 		<style is:global>
 			.no-scrollbar::-webkit-scrollbar {
 				display: none;
@@ -197,59 +229,16 @@ const pixelConnectSrc = [metaPixel && 'https://www.facebook.com https://connect.
 		<Toast />
 		<div class="relative mx-auto min-h-screen max-w-[430px] overflow-x-hidden bg-background pb-8 shadow-[0_0_40px_rgba(80,67,78,0.12)]">
 			<slot />
-			{/* <BottomNav /> */}
 		</div>
-		<script is:inline>
-			const setupMotionReveal = () => {
-				const items = Array.from(document.querySelectorAll('[data-reveal]')).filter((item) => item instanceof HTMLElement);
-
-				if (!items.length) {
-					return;
-				}
-
-				const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-				if (prefersReducedMotion || !('IntersectionObserver' in window)) {
-					items.forEach((item) => item.classList.add('is-visible'));
-					return;
-				}
-
-				const observer = new IntersectionObserver(
-					(entries) => {
-						entries.forEach((entry) => {
-							if (!entry.isIntersecting) {
-								return;
-							}
-
-							entry.target.classList.add('is-visible');
-							observer.unobserve(entry.target);
-						});
-					},
-					{
-						rootMargin: '0px 0px -8% 0px',
-						threshold: 0.12,
-					},
-				);
-
-				items.forEach((item) => {
-					if (item.dataset.revealReady === 'true') {
-						return;
-					}
-
-					item.dataset.revealReady = 'true';
-					observer.observe(item);
-				});
-			};
-
-			setupMotionReveal();
-			document.addEventListener('astro:page-load', setupMotionReveal);
-		</script>
 		<script>
 			import { captureUtm } from '../lib/utm';
-			import { captureFbclid, trackPageViewServer } from '../lib/pixel';
+			import { captureFbclid, initPixels, trackPageViewServer } from '../lib/pixel';
+			import { setupMotionReveal } from '../lib/reveal';
 
+			setupMotionReveal();
 			captureUtm();
 			captureFbclid();
+			initPixels();
 			trackPageViewServer();
 		</script>
 	</body>

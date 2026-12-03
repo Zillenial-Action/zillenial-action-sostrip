@@ -1,4 +1,5 @@
 ---
+import CheckoutOrderSummary from '../../components/checkout/CheckoutOrderSummary.astro';
 import CheckoutTicketSelector from '../../components/checkout/CheckoutTicketSelector.astro';
 import CheckoutPersonalForm from '../../components/checkout/CheckoutPersonalForm.astro';
 import CheckoutVoucherAndSummary from '../../components/checkout/CheckoutVoucherAndSummary.astro';
@@ -13,19 +14,17 @@ const skeleton: EventDetail = {
 	status: '—', image: '', imageAlt: '', summary: '', impactNote: '', stats: [],
 	highlights: [], tickets: [], agenda: [], notes: [], isSoldOut: false,
 };
-// Env PUBLIC_* di-inline saat build.
-const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 ---
 
-<Layout title="Checkout | Zillenial Action">
+<Layout title="Checkout | Zillenial Action" noindex>
 	<header class="px-gutter pb-xs pt-14" data-reveal-scope>
 		<a
-			class="mb-md inline-flex items-center gap-xs text-sm font-bold text-primary"
+			class="mb-xs inline-flex min-h-11 items-center gap-xs text-sm font-bold text-primary"
 			href="/events"
 			data-bind-href="backHref"
 			aria-label="Kembali ke detail event"
 		>
-			<span class="material-symbols-outlined text-[18px]" data-icon="arrow_back">arrow_back</span>
+			<span aria-hidden="true" class="material-symbols-outlined text-[18px]" data-icon="arrow_back">arrow_back</span>
 			Kembali
 		</a>
 		<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-background" data-reveal>Checkout</h1>
@@ -40,7 +39,6 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 		data-checkout-form
 		data-event-slug=""
 		data-event-id="0"
-		data-backend-url={backendUrl}
 		data-tickets="[]"
 		data-sold-out="false"
 	>
@@ -55,6 +53,7 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 			Event ini sudah Sold Out. Checkout tidak tersedia.
 		</p>
 
+		<CheckoutOrderSummary />
 		<CheckoutTicketSelector />
 		<CheckoutPersonalForm />
 		<CheckoutPaymentMethod />
@@ -65,19 +64,17 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 </Layout>
 
 <script>
-	import { api, customerAuthHeader } from '../../lib/api';
-	import type { CheckoutAttendee, PaymentMethod } from '../../lib/api';
+	import { api } from '../../lib/api';
+	import type { CheckoutAttendee, CheckoutBody, PaymentMethod } from '../../lib/api';
+	import { setBusy, setIdle } from '../../lib/dom';
+	import { eventUrl } from '../../lib/eventUrl';
+	import { formatRupiah as fmt } from '../../lib/format';
+	import { paymentUrl } from '../../lib/payment/urls';
 	import { calculateServiceFee, readServiceFee, serviceFeeRateLabel } from '../../lib/serviceFee';
 	import { mapToEventDetail } from '../../lib/mappers';
 	import { bind, queryParam } from '../../lib/csr';
 	import { getUtm } from '../../lib/utm';
 	import { getMetaIds, trackAddToCart } from '../../lib/pixel';
-
-	const paymentUrl = (path: string, orderId: string, accessToken?: string) => {
-		const params = new URLSearchParams({ order_id: orderId });
-		const hash = accessToken ? `#token=${encodeURIComponent(accessToken)}` : '';
-		return `${path}?${params.toString()}${hash}`;
-	};
 
 	const PAYMENT_GROUPS = [
 		{ key: 'va', title: 'Virtual Account' },
@@ -203,7 +200,8 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 			submitBtn.disabled = soldOut;
 			submitBtn.setAttribute('aria-disabled', soldOut ? 'true' : 'false');
 			if (soldOut) {
-				submitBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]" data-icon="block">block</span> Sold Out';
+				setIdle(submitBtn, { icon: 'block', label: 'Sold Out' });
+				submitBtn.disabled = true;
 			}
 		}
 	};
@@ -217,50 +215,57 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 		const stickyTotal = document.querySelector('[data-sticky-total]');
 		const priceSubtotal = document.querySelector('[data-price-subtotal]');
 		const priceTotal = document.querySelector('[data-price-total]');
-		const priceQtyBadge = document.querySelector('[data-price-qty-badge]');
+		const priceQtyLabel = document.querySelector('[data-price-qty-label]');
+		const priceDiscountRow = document.querySelector('[data-price-discount-row]');
+		const priceDiscount = document.querySelector('[data-price-discount]');
+		const priceDiscountCode = document.querySelector('[data-price-discount-code]');
 		const priceFeeRow = document.querySelector('[data-price-fee-row]');
 		const priceFee = document.querySelector('[data-price-fee]');
 		const priceFeeLabel = document.querySelector('[data-price-fee-label]');
-		const priceSummary = document.querySelector('[data-price-summary]');
 
 		interface TicketData { name: string; priceLabel: string; priceRaw: number }
 		const ticketData: TicketData[] = JSON.parse(form.dataset.tickets ?? '[]');
-		const backendUrl = (form.dataset.backendUrl ?? '').replace(/\/$/, '');
 
-		let currentTicketIndex = 0;
+		const currentTicketIndex = 0;
 		let currentQty = 1;
 		let appliedDiscountPerTicket = 0;
 		let appliedVoucherCode = '';
 
-		const fmt = (n: number) =>
-			new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+		const toggleRow = (row: Element | null, visible: boolean) => {
+			if (!(row instanceof HTMLElement)) return;
+			row.classList.toggle('hidden', !visible);
+			row.classList.toggle('flex', visible);
+		};
 
 		const updatePriceDisplay = () => {
 			const ticket = ticketData[currentTicketIndex];
 			if (!ticket) return;
 			const perTicket = ticket.priceRaw;
-			const subtotal = Math.max(0, (perTicket - appliedDiscountPerTicket) * currentQty);
-			// Biaya layanan mengikuti metode pembayaran yang sedang dipilih.
+			const gross = perTicket * currentQty;
+			// Diskon tidak pernah melebihi harga tiketnya.
+			const discount = Math.min(perTicket, appliedDiscountPerTicket) * currentQty;
+			const subtotal = gross - discount;
+			// Biaya layanan mengikuti metode pembayaran yang sedang dipilih, dihitung setelah diskon.
 			const serviceFee = readServiceFee(form.querySelector<HTMLInputElement>('[data-pm-radio]:checked'));
 			const fee = calculateServiceFee(serviceFee, subtotal, currentQty);
 			const total = subtotal + fee;
 			const totalLabel = perTicket ? fmt(total) : ticket.priceLabel;
 			if (stickyTotal instanceof HTMLElement) stickyTotal.textContent = totalLabel;
-			if (priceSubtotal instanceof HTMLElement) priceSubtotal.textContent = perTicket ? fmt(subtotal) : ticket.priceLabel;
+			if (priceSubtotal instanceof HTMLElement) priceSubtotal.textContent = perTicket ? fmt(gross) : ticket.priceLabel;
+			if (priceQtyLabel instanceof HTMLElement) priceQtyLabel.textContent = perTicket ? `(${fmt(perTicket)} × ${currentQty})` : `(× ${currentQty})`;
 			if (priceTotal instanceof HTMLElement) priceTotal.textContent = totalLabel;
-			if (priceQtyBadge instanceof HTMLElement) priceQtyBadge.textContent = `×${currentQty}`;
-			if (priceFeeRow instanceof HTMLElement) {
-				priceFeeRow.classList.toggle('hidden', fee <= 0);
-				priceFeeRow.classList.toggle('flex', fee > 0);
-			}
+
+			toggleRow(priceDiscountRow, discount > 0);
+			if (priceDiscount instanceof HTMLElement) priceDiscount.textContent = `− ${fmt(discount)}`;
+			if (priceDiscountCode instanceof HTMLElement) priceDiscountCode.textContent = appliedVoucherCode ? `(${appliedVoucherCode})` : '';
+
+			toggleRow(priceFeeRow, fee > 0);
 			if (priceFee instanceof HTMLElement) priceFee.textContent = fmt(fee);
 			if (priceFeeLabel instanceof HTMLElement) {
 				priceFeeLabel.textContent = serviceFee.tipe === 'percent'
 					? `(${serviceFeeRateLabel(serviceFee)})`
 					: `(${fmt(serviceFee.nilai)} × ${currentQty})`;
 			}
-			// Rincian hanya perlu tampil bila ada biaya layanan; total tetap terlihat di sticky CTA.
-			if (priceSummary instanceof HTMLElement) priceSummary.hidden = fee <= 0;
 		};
 
 		document.addEventListener('checkout:qty-change', (e) => {
@@ -275,6 +280,12 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 			updatePriceDisplay();
 		});
 
+		document.addEventListener('checkout:voucher-removed', () => {
+			appliedDiscountPerTicket = 0;
+			appliedVoucherCode = '';
+			updatePriceDisplay();
+		});
+
 		form.addEventListener('change', (e) => {
 			if (e.target instanceof HTMLInputElement && e.target.matches('[data-pm-radio]')) updatePriceDisplay();
 		});
@@ -283,14 +294,10 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 
 		form.addEventListener('submit', async (e) => {
 			e.preventDefault();
-			const submitBtn = document.querySelector('[data-checkout-submit]');
+			const submitBtn = document.querySelector<HTMLButtonElement>('[data-checkout-submit]');
 			const resetBtn = () => {
-				if (form.dataset.soldOut === 'true') return;
-				if (submitBtn instanceof HTMLButtonElement) {
-					submitBtn.disabled = false;
-					submitBtn.removeAttribute('aria-busy');
-					submitBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]" data-icon="payment">payment</span> Lanjut Bayar';
-				}
+				if (form.dataset.soldOut === 'true' || !submitBtn) return;
+				setIdle(submitBtn, { icon: 'payment', label: 'Lanjut Bayar' });
 			};
 
 			if (form.dataset.soldOut === 'true') {
@@ -299,10 +306,11 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 				return;
 			}
 
-			// Collect attendees
+			// Kumpulkan peserta sebanyak jumlah tiket saja: blok yang disembunyikan setelah jumlah
+			// tiket dikurangi masih menyimpan isiannya dan tidak boleh ikut terkirim.
 			const pengunjung: CheckoutAttendee[] = [];
 			let idx = 0;
-			while (idx < 3) {
+			while (idx < currentQty) {
 				const nameEl = form.querySelector<HTMLInputElement>(`[name="attendees[${idx}][name]"]`);
 				const emailEl = form.querySelector<HTMLInputElement>(`[name="attendees[${idx}][email]"]`);
 				const telEl = form.querySelector<HTMLInputElement>(`[name="attendees[${idx}][phone]"]`);
@@ -331,9 +339,14 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 				.find((field) => !field.checkValidity());
 
 			if (invalidAttendeeField || pengunjung.length < currentQty) {
-				window.toast.warning('Lengkapi data volunteer terlebih dahulu.', { title: 'Data belum lengkap' });
-				document.dispatchEvent(new CustomEvent('checkout:open-modal', { detail: { name: 'volunteer' } }));
-				window.setTimeout(() => invalidAttendeeField?.reportValidity(), 100);
+				window.toast.warning('Lengkapi data peserta terlebih dahulu.', { title: 'Data belum lengkap' });
+				// Bawa pengguna ke kolom yang bermasalah dan tampilkan pesan validasinya.
+				const target = invalidAttendeeField ?? form.querySelector<HTMLInputElement>('[data-attendee-field]');
+				target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				window.setTimeout(() => {
+					target?.focus({ preventScroll: true });
+					target?.reportValidity();
+				}, 350);
 				return;
 			}
 			if (!paymentMethodId) {
@@ -342,14 +355,10 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 				return;
 			}
 
-			if (submitBtn instanceof HTMLButtonElement) {
-				submitBtn.disabled = true;
-				submitBtn.setAttribute('aria-busy', 'true');
-				submitBtn.innerHTML = '<span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span>Memproses...</span>';
-			}
+			if (submitBtn) setBusy(submitBtn, 'Memproses...');
 
 			const utm = getUtm();
-			const body = {
+			const body: CheckoutBody = {
 				event_slug: form.dataset.eventSlug ?? '',
 				jumlah_tiket: currentQty,
 				payment_method_id: paymentMethodId,
@@ -360,51 +369,31 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 				meta: getMetaIds(),
 			};
 
-			let res: Response;
-			try {
-				res = await fetch(`${backendUrl}/api/checkout`, {
-					method: 'POST',
-					// Token customer opsional: pesanan tercatat di akun jika sedang login.
-					headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...customerAuthHeader() },
-					body: JSON.stringify(body),
-				});
-			} catch (err) {
-				console.error('[checkout] request gagal terkirim / respons diblokir', err);
-				window.toast.error('Terjadi kesalahan jaringan. Coba lagi.');
+			const result = await api.checkout.create(body);
+			if (result.kind !== 'ok') {
+				// Pada respons tidak valid pesanan bisa saja sudah tercatat, jadi jangan menyuruh
+				// pembeli langsung mengulang.
+				window.toast.error(
+					result.kind === 'network' ? 'Terjadi kesalahan jaringan. Coba lagi.'
+					: result.kind === 'invalid-response' ? `Server mengembalikan respons tidak valid (HTTP ${result.status}). Cek pesanan Anda sebelum mencoba lagi.`
+					: result.message,
+				);
 				resetBtn();
 				return;
 			}
 
-			try {
-				// Baca sebagai teks dulu: respons non-JSON (mis. halaman error proxy) tidak boleh
-				// dilaporkan sebagai "kesalahan jaringan" karena pesanan bisa saja sudah tercatat.
-				const raw = await res.text();
-				let data: { success?: boolean; order_id?: string; access_token?: string; payment_channel?: string | null; message?: string };
-				try {
-					data = JSON.parse(raw);
-				} catch {
-					console.error('[checkout] respons bukan JSON', { status: res.status, body: raw.slice(0, 2000) });
-					window.toast.error(`Server mengembalikan respons tidak valid (HTTP ${res.status}). Cek pesanan Anda sebelum mencoba lagi.`);
-					resetBtn();
-					return;
-				}
-
-				if (!res.ok || !data.success) { window.toast.error(data.message ?? 'Checkout gagal. Coba lagi.'); resetBtn(); return; }
-
-				const { order_id, access_token, payment_channel } = data;
-
-				if (!order_id) { window.toast.error('Gagal mendapatkan nomor pesanan.'); resetBtn(); return; }
-				if (!access_token) { window.toast.error('Gagal mendapatkan akses pembayaran. Silakan coba lagi.'); resetBtn(); return; }
-				if (!payment_channel) { window.toast.warning('Metode pembayaran tidak didukung. Silakan pilih Virtual Account atau e-wallet.', { title: 'Metode pembayaran' }); resetBtn(); return; }
-
-				// Channel VA/QRIS/e-wallet → halaman instruksi bayar dengan polling status backend.
-				window.toast.success('Pesanan dibuat. Mengarahkan ke halaman pembayaran…', { title: 'Berhasil', duration: 2500 });
-				window.location.href = paymentUrl('/payment', order_id, access_token);
-			} catch (err) {
-				console.error('[checkout] gagal memproses respons', err);
-				window.toast.error('Terjadi kesalahan saat memproses pesanan. Cek pesanan Anda sebelum mencoba lagi.');
+			const { order_id, access_token, payment_channel } = result.data;
+			if (!order_id) { window.toast.error('Gagal mendapatkan nomor pesanan.'); resetBtn(); return; }
+			if (!access_token) { window.toast.error('Gagal mendapatkan akses pembayaran. Silakan coba lagi.'); resetBtn(); return; }
+			if (!payment_channel) {
+				window.toast.warning('Metode pembayaran tidak didukung. Silakan pilih Virtual Account atau e-wallet.', { title: 'Metode pembayaran' });
 				resetBtn();
+				return;
 			}
+
+			// Channel VA/QRIS/e-wallet → halaman instruksi bayar dengan polling status backend.
+			window.toast.success('Pesanan dibuat. Mengarahkan ke halaman pembayaran…', { title: 'Berhasil', duration: 2500 });
+			window.location.href = paymentUrl('/payment', order_id, access_token);
 		});
 	};
 
@@ -430,7 +419,12 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 
 			// Isi field statis
 			bind(document, {
-				backHref: `/events/detail?slug=${encodeURIComponent(event.slug)}`,
+				backHref: eventUrl(event.slug),
+				title: event.title,
+				date: event.date,
+				venue: event.venue,
+				image: event.thumb ?? event.image,
+				imageAlt: event.imageAlt,
 			});
 
 			document.dispatchEvent(new CustomEvent('checkout:shirt-sizes', {
@@ -464,5 +458,4 @@ const backendUrl = import.meta.env.PUBLIC_BACKEND_URL ?? '';
 	};
 
 	load();
-	document.addEventListener('astro:page-load', load);
 </script>

@@ -1,0 +1,182 @@
+---
+// Isi halaman detail event. Dipakai dua halaman:
+// - /events/[slug]  : di-prerender per event (punya judul + poster untuk preview tautan);
+// - /events/detail  : cadangan ?slug= untuk event yang dibuat setelah build terakhir.
+// Data lengkap selalu dimuat di browser; `preview` hanya mengisi kerangka awal.
+import type { EventDetail } from '../../data/events';
+import EventAgenda from './EventAgenda.astro';
+import EventDescription from './EventDescription.astro';
+import EventDetailHero from './EventDetailHero.astro';
+import EventHighlights from './EventHighlights.astro';
+import EventLocationNote from './EventLocationNote.astro';
+import EventStickyCTA from './EventStickyCTA.astro';
+import EventSummaryCard from './EventSummaryCard.astro';
+import EventTickets from './EventTickets.astro';
+import SkeletonEventDetail from './SkeletonEventDetail.astro';
+
+interface Props {
+	/** Slug event bila sudah diketahui saat build; kosong di halaman cadangan (?slug=). */
+	slug?: string;
+	/** Data ringkas dari build untuk mengisi kerangka sebelum data lengkap tiba. */
+	preview?: Partial<EventDetail>;
+}
+
+const { slug = '', preview = {} } = Astro.props;
+
+const skeleton: EventDetail = {
+	slug, title: 'Memuat…', date: '—', location: '—', venue: '—', category: '—',
+	status: '—', image: '', imageAlt: '', summary: '', impactNote: '', stats: [],
+	highlights: [], tickets: [], agenda: [], notes: [], directionUrl: '', isSoldOut: false,
+	...preview,
+};
+---
+
+<div data-event-slug={slug}>
+	<SkeletonEventDetail />
+	<div id="event-detail-content" class="hidden">
+		<EventDetailHero event={skeleton} />
+		<main class="relative z-20 -mt-10 space-y-lg px-gutter pb-28">
+			<EventSummaryCard event={skeleton} />
+			<EventDescription />
+			<EventHighlights event={skeleton} />
+			<EventTickets event={skeleton} />
+			<EventAgenda />
+			<EventLocationNote event={skeleton} />
+		</main>
+	</div>
+	<EventStickyCTA event={skeleton} />
+</div>
+
+<script>
+	import { api, ApiError } from '../../lib/api';
+	import { currentEventSlug } from '../../lib/eventUrl';
+	import { groupAgendaByDay, mapToEventDetail } from '../../lib/mappers';
+	import { trackViewContent } from '../../lib/pixel';
+	import { bind, cloneTemplate, renderList, renderLoadError, setRichHtml, isBlankHtml } from '../../lib/csr';
+
+	const load = async () => {
+		const slug = currentEventSlug();
+		if (!slug) { window.location.replace('/events'); return; }
+
+		try {
+			const res = await api.events.show(slug);
+			const event = mapToEventDetail(res.data);
+
+			document.title = `${event.title} - Zillenial Action`;
+			trackViewContent({ id: String(res.data.id), name: res.data.name, value: res.data.harga }, slug);
+
+			bind(document, {
+				title: event.title,
+				category: event.category,
+				status: event.status,
+				image: event.image,
+				imageAlt: event.imageAlt,
+				date: event.date,
+				location: event.location,
+				summary: event.summary,
+				venue: event.venue,
+				directionUrl: event.directionUrl ?? '',
+				impactNote: event.impactNote,
+				price: event.tickets[0]?.priceLabel ?? 'Info menyusul',
+				href: `/checkout/detail?slug=${encodeURIComponent(event.slug)}`,
+				ctaLabel: event.isSoldOut ? 'Sold Out' : 'Daftar Sekarang',
+			});
+
+			const detailCta = document.querySelector('[data-detail-cta]');
+			if (detailCta instanceof HTMLAnchorElement) {
+				if (event.isSoldOut) {
+					detailCta.classList.add('pointer-events-none', 'opacity-60');
+					detailCta.setAttribute('aria-disabled', 'true');
+					detailCta.setAttribute('tabindex', '-1');
+					detailCta.removeAttribute('href');
+				} else {
+					detailCta.classList.remove('pointer-events-none', 'opacity-60');
+					detailCta.setAttribute('aria-disabled', 'false');
+					detailCta.removeAttribute('tabindex');
+				}
+			}
+
+			const directionLink = document.querySelector('[data-direction-link]');
+			if (directionLink instanceof HTMLAnchorElement) {
+				const hasDirection = Boolean(event.directionUrl);
+				directionLink.classList.toggle('hidden', !hasDirection);
+				directionLink.setAttribute('aria-hidden', hasDirection ? 'false' : 'true');
+			}
+
+			const impactNote = document.querySelector('[data-impact-note]');
+			if (impactNote instanceof HTMLElement) {
+				impactNote.classList.toggle('hidden', !event.impactNote);
+			}
+
+			renderList('[data-tickets-list]', '[data-tickets-tpl]', event.tickets.map((t) => ({
+				name: t.name, description: t.description, status: t.status, priceLabel: t.priceLabel,
+			})));
+
+			const descriptionSection = document.querySelector('[data-description-section]');
+			const description = document.querySelector('[data-description]');
+			const hasDescription = !isBlankHtml(event.summary);
+			descriptionSection?.classList.toggle('hidden', !hasDescription);
+			if (description) setRichHtml(description, hasDescription ? event.summary : '');
+
+			const highlightsSection = document.querySelector('[data-highlights-section]');
+			highlightsSection?.classList.toggle('hidden', event.highlights.length === 0);
+			renderList('[data-highlights-list]', '[data-highlights-tpl]', event.highlights.map((text) => ({ text })));
+
+			const agendaSection = document.querySelector('[data-agenda-section]');
+			const agendaList = document.querySelector<HTMLElement>('[data-agenda-list]');
+			agendaSection?.classList.toggle('hidden', event.agenda.length === 0);
+			if (agendaList) {
+				const agendaItem = (item: (typeof event.agenda)[number]) =>
+					cloneTemplate('[data-agenda-tpl]', { timeLabel: item.timeLabel, title: item.title, description: item.description });
+				const days = groupAgendaByDay(event.agenda);
+				const grouped = days.some((day) => day.label);
+
+				if (!grouped) {
+					// Tanpa penanda hari: satu linimasa datar seperti sebelumnya.
+					agendaList.className = agendaList.dataset.timelineClass ?? '';
+					agendaList.replaceChildren(...event.agenda.map(agendaItem).filter((node) => node !== null));
+				} else {
+					agendaList.replaceChildren(...days.map((day, index) => {
+						const node = cloneTemplate('[data-agenda-day-tpl]', {
+							label: day.label || 'Agenda',
+							count: `${day.items.length} kegiatan`,
+						});
+						if (!node) return null;
+						// Hari pertama terbuka supaya isi agenda langsung terlihat.
+						if (index === 0) node.setAttribute('open', '');
+						node.querySelector('[data-agenda-day-items]')
+							?.replaceChildren(...day.items.map(agendaItem).filter((item) => item !== null));
+						return node;
+					}).filter((node) => node !== null));
+				}
+			}
+
+		renderList('[data-notes-list]', '[data-notes-tpl]', event.notes.map((text) => ({ text })));
+
+		renderList('[data-stats-list]', '[data-stats-tpl]', event.stats.map((stat) => ({
+			label: stat.label,
+			value: stat.value,
+		})));
+
+			const skeleton = document.getElementById('event-detail-skeleton');
+			const content = document.getElementById('event-detail-content');
+			skeleton?.classList.add('hidden');
+			content?.classList.remove('hidden');
+		} catch (error) {
+			// Event tidak ada: kembali ke daftar. Gangguan jaringan/server: tetap di sini dan
+			// beri kesempatan mencoba lagi, supaya tautan yang dibagikan tidak terasa "hilang".
+			if (error instanceof ApiError && error.status === 404) {
+				window.location.replace('/events');
+				return;
+			}
+			const skeleton = document.getElementById('event-detail-skeleton');
+			if (skeleton) {
+				skeleton.removeAttribute('aria-hidden');
+				skeleton.classList.add('px-gutter', 'pt-16');
+				renderLoadError(skeleton, 'Detail event belum bisa dimuat. Periksa koneksi lalu coba lagi.', () => window.location.reload());
+			}
+		}
+	};
+
+	load();
+</script>

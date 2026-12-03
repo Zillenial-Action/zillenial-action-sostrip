@@ -6,7 +6,7 @@ import Icon from '../components/ui/Icon.astro';
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Akun | Zillenial Action">
+<Layout title="Akun | Zillenial Action" noindex>
 	<div class="grid min-h-[70vh] place-items-center text-on-surface-variant" data-akun-gate role="status">
 		<Icon name="spinner" />
 		<span class="sr-only">Memeriksa sesi...</span>
@@ -35,7 +35,7 @@ import Layout from '../layouts/Layout.astro';
 					<span id="fundraiser-heading" class="account-fundraiser-title">Jadi fundraiser</span>
 					<span class="account-fundraiser-text">Buat kode voucher, bagikan, dan lihat total komisimu.</span>
 				</span>
-				<span class="material-symbols-outlined text-[22px]" aria-hidden="true">chevron_right</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[22px]">chevron_right</span>
 			</a>
 		</section>
 
@@ -61,6 +61,7 @@ import Layout from '../layouts/Layout.astro';
 <script>
 	import { ApiError, api, customerToken, type Customer, type CustomerOrder } from '../lib/api';
 	import { setButtonLoading, setNotice } from '../lib/auth-form';
+	import { formatDateMedium as date, formatRupiah as money } from '../lib/format';
 
 	const gate = document.querySelector('[data-akun-gate]');
 	const mainEl = document.querySelector('[data-akun-main]');
@@ -73,8 +74,6 @@ import Layout from '../layouts/Layout.astro';
 	const emptyHint = document.querySelector('[data-orders-empty-hint]');
 	const message = document.querySelector('#account-message');
 
-	const money = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
-	const date = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : 'Tanggal belum tersedia';
 	const setHidden = (node: Element | null, hidden: boolean) => node?.toggleAttribute('hidden', hidden);
 	const statusLabel: Record<CustomerOrder['status'], string> = { Pending: 'Menunggu pembayaran', Success: 'Berhasil', Failed: 'Gagal' };
 	const goToLogin = () => window.location.replace(`/auth/login?next=${encodeURIComponent('/akun')}`);

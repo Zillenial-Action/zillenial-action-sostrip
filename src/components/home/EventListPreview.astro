@@ -27,8 +27,9 @@ import SkeletonEventListCard from '../ui/SkeletonEventListCard.astro';
 
 <script>
 	import { api } from '../../lib/api';
+	import { eventUrl } from '../../lib/eventUrl';
 	import { mapListItemToEventDetail } from '../../lib/mappers';
-	import { renderList } from '../../lib/csr';
+	import { renderList, renderLoadError } from '../../lib/csr';
 
 	const previewLimit = 5;
 
@@ -41,7 +42,8 @@ import SkeletonEventListCard from '../ui/SkeletonEventListCard.astro';
 		try {
 			const res = await api.events.list({ per_page: previewLimit });
 			const events = res.data.slice(0, previewLimit).map(mapListItemToEventDetail);
-			if (count instanceof HTMLElement) count.textContent = `${events.length} Social Trip`;
+			// Total seluruh event, bukan jumlah yang ditampilkan di pratinjau ini.
+			if (count instanceof HTMLElement) count.textContent = `${res.meta?.total ?? events.length} Social Trip`;
 
 			if (events.length === 0) {
 				list.innerHTML = '<p class="py-md text-center text-sm text-on-surface-variant">Belum ada event yang tersedia.</p>';
@@ -52,22 +54,25 @@ import SkeletonEventListCard from '../ui/SkeletonEventListCard.astro';
 				'[data-preview-list]',
 				'[data-preview-tpl]',
 				events.map((event) => ({
-					href: `/events/detail?slug=${encodeURIComponent(event.slug)}`,
-					image: event.image,
+					href: eventUrl(event.slug),
+					image: event.thumb ?? event.image,
 					imageAlt: event.imageAlt,
 					category: event.category,
 					status: event.status,
 					title: event.title,
 					date: event.date,
 					location: event.location,
+					price: event.tickets[0]?.priceLabel ?? '',
 				})),
 			);
 		} catch {
-			if (count instanceof HTMLElement) count.textContent = '0 Social Trip';
-			list.innerHTML = '<p class="py-md text-center text-sm text-on-surface-variant">Belum ada event yang tersedia.</p>';
+			if (count instanceof HTMLElement) count.textContent = '';
+			renderLoadError(list, 'Social Trip belum bisa dimuat. Periksa koneksi lalu coba lagi.', () => {
+				list.dataset.previewReady = 'false';
+				load();
+			});
 		}
 	};
 
 	load();
-	document.addEventListener('astro:page-load', load);
 </script>

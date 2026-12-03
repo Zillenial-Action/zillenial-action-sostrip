@@ -8,22 +8,22 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 		<h2 class="font-headline-md text-headline-md text-white">Rekomendasi Social Trip</h2>
 		<div class="flex gap-sm">
 			<button
-				class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary transition-colors active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
+				class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary transition-colors active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
 				type="button"
 				aria-label="Event sebelumnya"
 				aria-controls="event-recommendations-list"
 				data-event-scroll="previous"
 			>
-				<span class="material-symbols-outlined text-[20px]" data-icon="chevron_left">chevron_left</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="chevron_left">chevron_left</span>
 			</button>
 			<button
-				class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary transition-colors active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
+				class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary transition-colors active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
 				type="button"
 				aria-label="Event berikutnya"
 				aria-controls="event-recommendations-list"
 				data-event-scroll="next"
 			>
-				<span class="material-symbols-outlined text-[20px]" data-icon="chevron_right">chevron_right</span>
+				<span aria-hidden="true" class="material-symbols-outlined text-[20px]" data-icon="chevron_right">chevron_right</span>
 			</button>
 		</div>
 	</div>
@@ -44,8 +44,9 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 
 <script>
 	import { api } from '../../lib/api';
+	import { eventUrl } from '../../lib/eventUrl';
 	import { mapListItemToEventDetail } from '../../lib/mappers';
-	import { renderList } from '../../lib/csr';
+	import { renderList, renderLoadError } from '../../lib/csr';
 
 	const recommendationLimit = 6;
 	// Ambil lebih banyak dari limit karena sebagian akan tersaring (non-aktif / stok habis).
@@ -63,9 +64,6 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 	// Handler tombol kiri/kanan carousel. Delegasi di document sekali saja agar tetap
 	// bekerja setelah konten dimuat async maupun setelah navigasi Astro (view transitions).
 	const initCarouselControls = () => {
-		if ((window as any).__eventScrollBound === true) return;
-		(window as any).__eventScrollBound = true;
-
 		document.addEventListener('click', (e) => {
 			const target = e.target instanceof Element ? e.target.closest('[data-event-scroll]') : null;
 			if (!target) return;
@@ -109,21 +107,21 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 					title: event.title,
 					date: event.date,
 					location: event.location,
-					image: event.image,
+					image: event.thumb ?? event.image,
 					imageAlt: event.imageAlt,
 					status: event.status,
-					href: `/events/detail?slug=${encodeURIComponent(event.slug)}`,
+					price: event.tickets[0]?.priceLabel ?? '',
+					href: eventUrl(event.slug),
 				})),
 			);
 		} catch {
-			list.innerHTML = '<p class="text-white/70 text-sm py-lg">Belum ada Social Trip tersedia.</p>';
+			renderLoadError(list, 'Rekomendasi belum bisa dimuat.', () => {
+				list.dataset.recReady = 'false';
+				load();
+			}, true);
 		}
 	};
 
 	initCarouselControls();
 	load();
-	document.addEventListener('astro:page-load', () => {
-		initCarouselControls();
-		load();
-	});
 </script>

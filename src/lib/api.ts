@@ -7,6 +7,8 @@ export interface EventListItem {
 	name: string;
 	slug: string;
 	image: string | null;
+	/** Versi kecil poster (lebar maks. 480px) untuk kartu; null bila backend belum membuatnya. */
+	image_thumb?: string | null;
 	harga: number;
 	waktu_mulai: string;
 	kota: string | null;
@@ -267,6 +269,50 @@ const postJson = <T>(path: string, body: unknown, withCustomer = false) =>
 		headers: { 'Content-Type': 'application/json' },
 	}, withCustomer);
 
+/**
+ * Hasil checkout dibedakan per penyebab karena tindak lanjutnya berbeda: pada `network` pesanan
+ * pasti belum dibuat, sedangkan pada `invalid-response` (mis. halaman error proxy) pesanan bisa
+ * saja sudah tercatat sehingga pembeli harus mengecek dulu sebelum mencoba lagi.
+ */
+export type CheckoutResult =
+	| { kind: 'ok'; data: CheckoutResponse }
+	| { kind: 'network' }
+	| { kind: 'invalid-response'; status: number }
+	| { kind: 'rejected'; message: string };
+
+async function submitCheckout(body: CheckoutBody): Promise<CheckoutResult> {
+	let res: Response;
+	try {
+		res = await fetch(`${base()}/api/checkout`, {
+			method: 'POST',
+			// Token customer opsional: pesanan tercatat di akun jika sedang login.
+			headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...customerAuthHeader() },
+			body: JSON.stringify(body),
+		});
+	} catch (error) {
+		console.error('[checkout] request gagal terkirim / respons diblokir', error);
+		return { kind: 'network' };
+	}
+
+	// Baca sebagai teks dulu supaya respons non-JSON tidak dilaporkan sebagai kesalahan jaringan.
+	let data: Partial<CheckoutResponse>;
+	try {
+		const raw = await res.text();
+		try {
+			data = JSON.parse(raw) as Partial<CheckoutResponse>;
+		} catch {
+			console.error('[checkout] respons bukan JSON', { status: res.status, body: raw.slice(0, 2000) });
+			return { kind: 'invalid-response', status: res.status };
+		}
+	} catch (error) {
+		console.error('[checkout] gagal membaca respons', error);
+		return { kind: 'invalid-response', status: res.status };
+	}
+
+	if (!res.ok || !data.success) return { kind: 'rejected', message: data.message ?? 'Checkout gagal. Coba lagi.' };
+	return { kind: 'ok', data: data as CheckoutResponse };
+}
+
 export const api = {
 	events: {
 		list: (params?: { search?: string; page?: number; per_page?: number }) => {
@@ -284,19 +330,10 @@ export const api = {
 	},
 	voucher: {
 		validate: (body: { code: string; event_id: number; jumlah_tiket?: number }) =>
-			apiFetch<VoucherValidateResponse>('/api/voucher/validate', {
-				method: 'POST',
-				body: JSON.stringify(body),
-				headers: { 'Content-Type': 'application/json' },
-			}),
+			postJson<VoucherValidateResponse>('/api/voucher/validate', body),
 	},
 	checkout: {
-		create: (body: CheckoutBody) =>
-			apiFetch<CheckoutResponse>('/api/checkout', {
-				method: 'POST',
-				body: JSON.stringify(body),
-				headers: { 'Content-Type': 'application/json' },
-			}),
+		create: submitCheckout,
 	},
 	transaksi: {
 		status: (invoice: string, token?: string) => {
