@@ -31,6 +31,7 @@ import SkeletonEventListCard from '../ui/SkeletonEventListCard.astro';
 	import { mapListItemToEventDetail } from '../../lib/mappers';
 	import { renderList, renderLoadError } from '../../lib/csr';
 
+	// Lima Social Trip ini dipilih admin di halaman Event (kolom Beranda).
 	const previewLimit = 5;
 
 	const load = async () => {
@@ -40,10 +41,10 @@ import SkeletonEventListCard from '../ui/SkeletonEventListCard.astro';
 		list.dataset.previewReady = 'true';
 
 		try {
-			const res = await api.events.list({ per_page: previewLimit });
+			const res = await api.events.list({ per_page: previewLimit, beranda: true });
 			const events = res.data.slice(0, previewLimit).map(mapListItemToEventDetail);
 			// Total seluruh event, bukan jumlah yang ditampilkan di pratinjau ini.
-			if (count instanceof HTMLElement) count.textContent = `${res.meta?.total ?? events.length} Social Trip`;
+			if (count instanceof HTMLElement) count.textContent = `${res.meta?.total_event ?? res.meta?.total ?? events.length} Social Trip`;
 
 			if (events.length === 0) {
 				list.innerHTML = '<p class="py-md text-center text-sm text-on-surface-variant">Belum ada event yang tersedia.</p>';
