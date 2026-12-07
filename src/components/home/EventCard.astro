@@ -13,17 +13,20 @@ interface Props {
 const { title, date, location, image, imageAlt, href, status = '', badgeLines } = Astro.props;
 ---
 
+{/* Pembungkus listitem: daftar rekomendasi ber-role="list", dan <a> tidak boleh diberi role lain. */}
+<div class="min-w-[280px] w-[280px] shrink-0 snap-start" role="listitem">
 <a
-	class="min-w-[280px] w-[280px] bg-white rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant/30 overflow-hidden card-hover snap-start block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+	class="bg-white rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant/30 overflow-hidden card-hover block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
 	data-event-card
 	data-reveal="scale"
 	href={href}
 	data-bind-href="href"
 	aria-label={`Lihat detail ${title}`}
+	data-bind-aria-label="ariaLabel"
 >
 	{/* Rasio 4:5 dikunci supaya kartu tidak melompat saat poster selesai dimuat. */}
 	<div class="relative aspect-[4/5] bg-surface-container-low">
-		<img alt={imageAlt} data-bind-alt="imageAlt" class="block h-full w-full object-cover" src={image} data-bind-src="image" decoding="async" draggable="false" />
+		<img alt={imageAlt} data-bind-alt="imageAlt" class="block h-full w-full object-cover" src={image} data-bind-src="image" width="280" height="350" decoding="async" draggable="false" />
 		<span class="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-black uppercase tracking-[0.08em] text-primary shadow-sm backdrop-blur-md" data-bind="status">{status}</span>
 		{
 			badgeLines && (
@@ -42,7 +45,7 @@ const { title, date, location, image, imageAlt, href, status = '', badgeLines } 
 		<div class="space-y-2">
 			<div class="flex items-center gap-2 text-on-surface-variant">
 				<span aria-hidden="true" class="material-symbols-outlined text-[18px] opacity-70" data-icon="calendar_today">calendar_today</span>
-				<span class="text-xs font-medium uppercase tracking-wide" data-bind="date">{date}</span>
+				<span class="text-xs font-normal uppercase tracking-wide" data-bind="date">{date}</span>
 			</div>
 			<div class="flex items-center gap-2 text-on-surface-variant">
 				<span aria-hidden="true" class="material-symbols-outlined text-[18px] opacity-70" data-icon="location_on">location_on</span>
@@ -52,3 +55,4 @@ const { title, date, location, image, imageAlt, href, status = '', badgeLines } 
 		<p class="mt-3 text-sm font-black text-primary" data-bind="price"></p>
 	</div>
 </a>
+</div>

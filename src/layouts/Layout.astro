@@ -1,4 +1,5 @@
 ---
+import { Font } from 'astro:assets';
 import Toast from '../components/ui/Toast.astro';
 import { buildCsp } from '../lib/csp';
 import '../styles/global.css';
@@ -50,10 +51,8 @@ const csp = buildCsp({
 		<meta property="og:image" content={ogImage} />
 		{canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
 		<meta name="twitter:card" content="summary_large_image" />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,600;0,700;0,900;1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet" />
-		<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+		<Font cssVariable="--font-hanken" />
+		<Font cssVariable="--font-inter" />
 		{/* Animasi masuk butuh JavaScript untuk menampilkan isinya; tanpa JS langsung tampil. */}
 		<noscript>
 			<style is:inline>
@@ -231,10 +230,12 @@ const csp = buildCsp({
 			<slot />
 		</div>
 		<script>
+			import { loadDeferredFonts } from '../lib/deferredFonts';
 			import { captureUtm } from '../lib/utm';
 			import { captureFbclid, initPixels, trackPageViewServer } from '../lib/pixel';
 			import { setupMotionReveal } from '../lib/reveal';
 
+			loadDeferredFonts();
 			setupMotionReveal();
 			captureUtm();
 			captureFbclid();

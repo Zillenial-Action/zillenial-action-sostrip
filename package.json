@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "verify": "npm run check && npm run lint && npm run test && npm run build && npm run check:csp",
-    "check:csp": "node scripts/check-csp.mjs"
+    "check:csp": "node scripts/check-csp.mjs",
+    "icons": "node scripts/build-icon-font.mjs"
   },
   "dependencies": {
     "astro": "^6.4.7"

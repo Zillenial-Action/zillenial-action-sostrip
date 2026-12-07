@@ -7,8 +7,13 @@
 // - InitiateCheckout ("checkout-{invoice}") dan Purchase ("purchase-{invoice}") dikirim backend
 //   sendiri saat checkout dan saat pembayaran lunas.
 // - PageView, ViewContent, AddToCart, CompleteRegistration diteruskan lewat POST /api/meta/events.
+//
+// Antrean `fbq`/`ttq` langsung dibuat, tetapi skrip fbevents.js dan events.js baru dimuat setelah
+// interaksi pertama (scroll, sentuh, klik, tombol). Event yang dikirim sebelumnya menunggu di antrean.
+// Event konversi (AddToCart, InitiateCheckout, Purchase, CompleteRegistration) memuat skrip seketika.
 
 import { customerAuthHeader } from './api';
+import { createScriptGate, onFirstInteraction } from './deferredLoad';
 
 type PixelParams = Record<string, unknown>;
 
@@ -89,6 +94,17 @@ const newEventId = (prefix: string): string => {
 	return `${prefix}-${random}`;
 };
 
+const appendScript = (src: string): void => {
+	const script = document.createElement('script');
+	script.async = true;
+	script.src = src;
+	document.head.appendChild(script);
+};
+
+const scriptGate = createScriptGate(appendScript);
+/** Pemicu pemuatan skrip pixel sebelum ada interaksi; diisi oleh initPixels(). */
+let loadScriptsNow: () => void = () => scriptGate.open();
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- antrean pixel adalah API pihak ketiga tanpa tipe */
 
 /** Base code Meta Pixel: antrean `fbq` + pemuatan fbevents.js. */
@@ -106,10 +122,7 @@ function loadMetaPixel(): void {
 	fbq.version = '2.0';
 	fbq.queue = [];
 
-	const script = document.createElement('script');
-	script.async = true;
-	script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-	document.head.appendChild(script);
+	scriptGate.add('https://connect.facebook.net/en_US/fbevents.js');
 }
 
 /** Base code TikTok Pixel: antrean `ttq` + pemuatan events.js. */
@@ -143,10 +156,7 @@ function loadTiktokPixel(pixelId: string): void {
 		ttq._o = ttq._o || {};
 		ttq._o[id] = options || {};
 
-		const script = document.createElement('script');
-		script.async = true;
-		script.src = `${url}?sdkid=${encodeURIComponent(id)}&lib=${name}`;
-		document.head.appendChild(script);
+		scriptGate.add(`${url}?sdkid=${encodeURIComponent(id)}&lib=${name}`);
 	};
 
 	ttq.load(pixelId);
@@ -170,14 +180,17 @@ export const initPixels = (): void => {
 			window.fbq?.('track', 'PageView', {}, { eventID: window.__zaPageViewId });
 		}
 		if (tiktokPixelId) loadTiktokPixel(tiktokPixelId);
+		if (metaPixelId || tiktokPixelId) loadScriptsNow = onFirstInteraction(window, () => scriptGate.open());
 	} catch {
 		// Tracking tidak boleh mengganggu halaman.
 	}
 };
 
-const send = (metaEvent: string, tiktokEvent: string, params: PixelParams, eventId?: string) => {
+const send = (metaEvent: string, tiktokEvent: string, params: PixelParams, eventId?: string, urgent = false) => {
 	// Skrip halaman bisa berjalan sebelum skrip layout; pastikan antrean pixel sudah ada.
 	initPixels();
+	// Konversi sering terjadi tepat sebelum pengunjung pergi; jangan tunggu interaksi.
+	if (urgent) loadScriptsNow();
 	try {
 		window.fbq?.('track', metaEvent, params, eventId ? { eventID: eventId } : undefined);
 		window.ttq?.track(tiktokEvent, params, eventId ? { event_id: eventId } : undefined);
@@ -202,16 +215,41 @@ const sendServer = (eventName: string, eventId: string, extra: Record<string, un
 	}
 };
 
+// Batas tunggu cookie _fbp sebelum event server tetap dikirim tanpanya.
+const FBP_WAIT_AFTER_LOAD_MS = 1500;
+const FBP_WAIT_MAX_MS = 10000;
+
 /**
- * Pasangan server dari PageView yang dikirim initPixels(). Pada kunjungan pertama
- * cookie _fbp baru dibuat setelah pixel dimuat, jadi pengiriman ditunda sebentar.
+ * Kirim event server setelah cookie _fbp kemungkinan sudah ada, supaya Meta bisa mencocokkannya
+ * dengan pengunjung. Pada kunjungan pertama _fbp baru dibuat oleh fbevents.js, yang dimuat setelah
+ * interaksi pertama; jadi pengiriman menunggu skrip itu, paling lama FBP_WAIT_MAX_MS atau sampai
+ * halaman ditinggalkan. Saat ditinggalkan, `pagehide` tidak selalu muncul (mis. pindah aplikasi
+ * di iOS), jadi tab tersembunyi juga memicunya. Terkirim sekali saja.
  */
+const sendServerWhenFbpReady = (eventName: string, eventId: string, extra: Record<string, unknown> = {}): void => {
+	if (!metaEnabled) return;
+	let sent = false;
+	const fire = () => {
+		if (sent) return;
+		sent = true;
+		sendServer(eventName, eventId, extra);
+	};
+	if (cookie('_fbp')) {
+		fire();
+		return;
+	}
+	scriptGate.onOpen(() => setTimeout(fire, FBP_WAIT_AFTER_LOAD_MS));
+	setTimeout(fire, FBP_WAIT_MAX_MS);
+	window.addEventListener('pagehide', fire, { once: true });
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden') fire();
+	});
+};
+
+/** Pasangan server dari PageView yang dikirim initPixels() (event_id sama). */
 export const trackPageViewServer = (): void => {
 	if (!metaEnabled) return;
-	const eventId = window.__zaPageViewId ?? newEventId('pv');
-	const fire = () => sendServer('PageView', eventId);
-	if (cookie('_fbp')) fire();
-	else setTimeout(fire, 1500);
+	sendServerWhenFbpReady('PageView', window.__zaPageViewId ?? newEventId('pv'));
 };
 
 interface PixelItem {
@@ -233,25 +271,27 @@ const commerceParams = (item: PixelItem): PixelParams => ({
 export const trackViewContent = (item: PixelItem, slug: string) => {
 	const eventId = newEventId('vc');
 	send('ViewContent', 'ViewContent', commerceParams(item), eventId);
-	sendServer('ViewContent', eventId, { event_slug: slug });
+	// Biasanya dipanggil saat halaman detail dibuka, sebelum ada interaksi: tunggu _fbp seperti PageView.
+	sendServerWhenFbpReady('ViewContent', eventId, { event_slug: slug });
 };
 
 /** Pengunjung membuka form checkout sebuah event. */
 export const trackAddToCart = (item: PixelItem, slug: string) => {
 	const eventId = newEventId('atc');
-	send('AddToCart', 'AddToCart', commerceParams(item), eventId);
-	sendServer('AddToCart', eventId, { event_slug: slug });
+	send('AddToCart', 'AddToCart', commerceParams(item), eventId, true);
+	// Skrip pixel baru saja dimuat oleh event ini: beri waktu fbevents.js membuat _fbp.
+	sendServerWhenFbpReady('AddToCart', eventId, { event_slug: slug });
 };
 
 /** Akun customer baru. Dipanggil setelah token disimpan: backend butuh token untuk mengenali akunnya. */
 export const trackCompleteRegistration = (customerId: number) => {
 	const eventId = `register-${customerId}`;
-	send('CompleteRegistration', 'CompleteRegistration', { status: true }, eventId);
-	sendServer('CompleteRegistration', eventId);
+	send('CompleteRegistration', 'CompleteRegistration', { status: true }, eventId, true);
+	sendServerWhenFbpReady('CompleteRegistration', eventId);
 };
 
 export const trackInitiateCheckout = (item: PixelItem, invoice: string) =>
-	send('InitiateCheckout', 'InitiateCheckout', commerceParams(item), `checkout-${invoice}`);
+	send('InitiateCheckout', 'InitiateCheckout', commerceParams(item), `checkout-${invoice}`, true);
 
 export const trackPurchase = (item: PixelItem, invoice: string) =>
-	send('Purchase', 'CompletePayment', commerceParams(item), `purchase-${invoice}`);
+	send('Purchase', 'CompletePayment', commerceParams(item), `purchase-${invoice}`, true);

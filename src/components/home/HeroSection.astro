@@ -1,18 +1,30 @@
 ---
+import { Image, Picture } from 'astro:assets';
 import Icon from '../ui/Icon.astro';
-
-// import logoZaWhite from '../../../sostrip.png';
-const heroImage = '/header.jpg';
+import heroImage from '../../assets/header.jpg';
+import logoWhite from '../../assets/Logo_ZA_putih.png';
 ---
 
+{/*
+	Hero langsung terlihat tanpa animasi masuk: elemen yang mulai dari opacity 0 tidak dihitung
+	sebagai Largest Contentful Paint, sehingga Lighthouse gagal mengukur performa (NO_LCP).
+*/}
 <section
-	class="relative text-on-primary overflow-hidden rounded-b-[40px] px-gutter pt-16 pb-[170px] before:content-[''] before:absolute before:inset-0 before:bg-gradient-to-b before:from-primary/60 before:to-transparent before:z-0"
-	style={`background-image: url("${heroImage}"); background-size: cover; background-position: center center;`}
-	data-reveal="fade"
+	class="relative isolate text-on-primary overflow-hidden rounded-b-[40px] px-gutter pt-16 pb-[170px] before:content-[''] before:absolute before:inset-0 before:bg-gradient-to-b before:from-primary/60 before:to-transparent before:z-0"
 >
+	<Picture
+		src={heroImage}
+		alt=""
+		formats={['avif', 'webp']}
+		widths={[430, 860, 1290]}
+		sizes="(max-width: 430px) 100vw, 430px"
+		loading="eager"
+		fetchpriority="high"
+		class="absolute inset-0 -z-10 h-full w-full object-cover object-center"
+	/>
 	<div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(circle at 100% 0%, rgba(255,255,255,0.4) 0%, transparent 50%), radial-gradient(circle at 0% 100%, rgba(255,255,255,0.2) 0%, transparent 50%);"></div>
-	<header class="bg-transparent absolute top-0 left-0 w-full flex justify-between items-center px-gutter z-20 py-sm animate-reveal">
-		<img src="/Logo_ZA_putih.png" alt="Zillenial Action" class="h-20 w-auto object-contain drop-shadow-md" />
+	<header class="bg-transparent absolute top-0 left-0 w-full flex justify-between items-center px-gutter z-20 py-sm">
+		<Image src={logoWhite} alt="Zillenial Action" width={80} height={80} densities={[1, 2, 3]} loading="eager" class="h-20 w-auto object-contain drop-shadow-md" />
 		<a
 			href="/auth/login"
 			class="flex min-h-11 items-center gap-1.5 rounded-full border border-white/40 bg-white/20 px-4 text-sm font-bold text-white backdrop-blur-md transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -22,7 +34,7 @@ const heroImage = '/header.jpg';
 			<span data-account-entry-label>Masuk</span>
 		</a>
 	</header>
-	<div class="relative z-10 animate-reveal delay-100" style="margin-top: 20px;">
+	<div class="relative z-10" style="margin-top: 20px;">
 		<h1 class="text-white mb-md font-headline-md text-[16px]">
 			Sobat Zigi, Siap Aksi!
 		</h1>

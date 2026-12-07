@@ -81,11 +81,28 @@ describe('buildCsp', () => {
 		expect(csp).toContain("object-src 'none'");
 	});
 
+	it('mengizinkan endpoint yang dihubungi skrip pixel, agar konsol bebas error CSP', () => {
+		const csp = buildCsp({ metaPixel: true, tiktokPixel: true });
+		const connect = csp.split('; ').find((directive) => directive.startsWith('connect-src')) ?? '';
+		expect(connect).toContain('https://*.conversionsapigateway.com');
+		expect(connect).toContain('https://*.tiktokw.us');
+		expect(connect).not.toContain('run.app');
+	});
+
 	it('hanya membuka domain pixel yang aktif', () => {
 		const csp = buildCsp({ backendOrigin: 'https://api.example.test' });
 		expect(csp).not.toContain('facebook');
+		expect(csp).not.toContain('conversionsapigateway');
 		expect(csp).not.toContain('tiktok');
 		expect(csp).toContain("script-src 'self';");
+	});
+
+	it('memakai font dari situs sendiri saja', () => {
+		const csp = buildCsp();
+		expect(csp).toContain("font-src 'self';");
+		expect(csp).toContain("style-src 'self' 'unsafe-inline';");
+		expect(csp).not.toContain('googleapis');
+		expect(csp).not.toContain('gstatic');
 	});
 
 	it('melonggarkan skrip inline dan websocket hanya di mode dev', () => {

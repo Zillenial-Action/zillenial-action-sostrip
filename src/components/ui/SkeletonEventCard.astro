@@ -5,18 +5,26 @@ interface Props {
 const { count = 4 } = Astro.props;
 ---
 
+{/*
+	Ukurannya meniru EventCard (poster 4:5, judul dua baris, tanggal, lokasi, harga), supaya
+	konten di bawahnya tidak bergeser (layout shift) saat kartu asli menggantikan kerangka ini.
+*/}
 {Array.from({ length: count }).map(() => (
 	<div
 		class="min-w-[280px] w-[280px] bg-white rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant/30 overflow-hidden shrink-0 snap-start"
 		aria-hidden="true"
 	>
-		<div class="skeleton aspect-[16/10] w-full"></div>
-		<div class="p-4 space-y-3">
-			<div class="skeleton h-5 w-3/4 rounded-lg"></div>
-			<div class="space-y-2">
-				<div class="skeleton h-3 w-1/2 rounded-md"></div>
-				<div class="skeleton h-3 w-2/5 rounded-md"></div>
+		<div class="skeleton aspect-[4/5] w-full"></div>
+		<div class="p-4">
+			<div class="mb-3 flex h-[45px] flex-col justify-center gap-2">
+				<div class="skeleton h-4 w-11/12 rounded-lg"></div>
+				<div class="skeleton h-4 w-3/5 rounded-lg"></div>
 			</div>
+			<div class="space-y-2">
+				<div class="flex h-[18px] items-center"><div class="skeleton h-3 w-1/2 rounded-md"></div></div>
+				<div class="flex h-[18px] items-center"><div class="skeleton h-3 w-2/5 rounded-md"></div></div>
+			</div>
+			<div class="mt-3 flex h-5 items-center"><div class="skeleton h-4 w-1/3 rounded-md"></div></div>
 		</div>
 	</div>
 ))}

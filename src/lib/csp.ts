@@ -29,15 +29,18 @@ export function buildCsp(options: CspOptions = {}): string {
 			metaPixel && 'https://connect.facebook.net',
 			tiktokPixel && 'https://analytics.tiktok.com',
 		),
-		'style-src': "'self' 'unsafe-inline' https://fonts.googleapis.com",
-		'font-src': "'self' https://fonts.gstatic.com",
+		// Font (termasuk ikon) di-host sendiri di /_astro/, jadi tidak perlu Google Fonts.
+		'style-src': "'self' 'unsafe-inline'",
+		'font-src': "'self'",
 		'img-src': "'self' data: https:",
 		'connect-src': join(
 			"'self'",
 			dev && 'ws: wss:',
 			backendOrigin,
-			metaPixel && 'https://www.facebook.com https://connect.facebook.net',
-			tiktokPixel && 'https://analytics.tiktok.com https://*.tiktok.com',
+			// fbevents.js juga mengirim ke gateway Conversions API milik Meta.
+			metaPixel && 'https://www.facebook.com https://connect.facebook.net https://*.conversionsapigateway.com',
+			// events.js TikTok melengkapi data lewat analytics-ipv6.tiktokw.us.
+			tiktokPixel && 'https://analytics.tiktok.com https://*.tiktok.com https://*.tiktokw.us',
 		),
 		'frame-src': "'none'",
 		'object-src': "'none'",
