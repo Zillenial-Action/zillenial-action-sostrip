@@ -89,6 +89,7 @@ import Layout from '../../layouts/Layout.astro';
 						date: event.date,
 						location: event.location,
 						price: event.tickets[0]?.priceLabel ?? '',
+						ariaLabel: `Lihat detail ${event.title}`,
 					})),
 				);
 			}

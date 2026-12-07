@@ -73,14 +73,15 @@ export default {
 				md: '24px',
 			},
 			fontFamily: {
-				'headline-lg-mobile': ['Hanken Grotesk'],
-				'headline-lg': ['Hanken Grotesk'],
-				'headline-xl': ['Hanken Grotesk'],
-				'headline-md': ['Hanken Grotesk'],
-				'body-lg': ['Inter'],
-				'body-md': ['Inter'],
-				'label-md': ['Inter'],
-				'body-sm': ['Inter'],
+				// Variabel dari Fonts API Astro (astro.config.mjs), sudah berisi font cadangan.
+				'headline-lg-mobile': ['var(--font-hanken)'],
+				'headline-lg': ['var(--font-hanken)'],
+				'headline-xl': ['var(--font-hanken)'],
+				'headline-md': ['var(--font-hanken)'],
+				'body-lg': ['var(--font-inter)'],
+				'body-md': ['var(--font-inter)'],
+				'label-md': ['var(--font-inter)'],
+				'body-sm': ['var(--font-inter)'],
 			},
 			fontSize: {
 				'headline-lg-mobile': ['28px', { lineHeight: '36px', fontWeight: '600' }],

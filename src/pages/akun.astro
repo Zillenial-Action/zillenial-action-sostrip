@@ -187,22 +187,22 @@ import Layout from '../layouts/Layout.astro';
 	.account-order { border-radius: 1rem; border: 1px solid rgba(212, 193, 207, 0.4); background: #fff; padding: 16px; box-shadow: 0 10px 28px -18px rgba(80, 67, 78, 0.35); }
 	.account-order-top, .account-order-meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 	.account-order-top > div { min-width: 0; }
-	.account-order-event { margin: 0; overflow-wrap: anywhere; color: #1c1b1b; font: 700 16px/21px 'Hanken Grotesk', sans-serif; }
+	.account-order-event { margin: 0; overflow-wrap: anywhere; color: #1c1b1b; font: 700 16px/21px var(--font-hanken); }
 	.account-order-invoice { margin: 5px 0 0; color: #50434e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; word-break: break-word; }
-	.account-status { flex: 0 0 auto; border-radius: 999px; padding: 5px 10px; font: 700 11px/16px Inter, sans-serif; }
+	.account-status { flex: 0 0 auto; border-radius: 999px; padding: 5px 10px; font: 600 11px/16px var(--font-inter); }
 	.status-success { background: #dcfce7; color: #14532d; }
 	.status-pending { background: #fef3c7; color: #78350f; }
 	.status-failed { background: #fee2e2; color: #991b1b; }
-	.account-order-meta { align-items: center; margin-top: 16px; color: #50434e; font: 400 12px/18px Inter, sans-serif; flex-wrap: wrap; }
+	.account-order-meta { align-items: center; margin-top: 16px; color: #50434e; font: 400 12px/18px var(--font-inter); flex-wrap: wrap; }
 	.account-order-meta strong { color: #1c1b1b; font-weight: 700; }
-	.account-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 999px; background: #7d297f; padding: 10px 16px; color: white; font: 700 13px/18px Inter, sans-serif; text-decoration: none; cursor: pointer; box-shadow: 0 10px 20px -12px rgba(125, 41, 127, 0.85); transition: background-color 160ms ease; }
+	.account-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 999px; background: #7d297f; padding: 10px 16px; color: white; font: 600 13px/18px var(--font-inter); text-decoration: none; cursor: pointer; box-shadow: 0 10px 20px -12px rgba(125, 41, 127, 0.85); transition: background-color 160ms ease; }
 	.account-button:hover { background: #5f1f61; }
 	.account-button:focus-visible { outline: 3px solid #7d297f; outline-offset: 3px; }
 	.account-order-action { margin-top: 16px; width: 100%; }
 	.account-fundraiser { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 12px; border-radius: 1rem; border: 1px solid rgba(125, 41, 127, 0.3); background: #f7eef6; padding: 14px 16px; color: #5f1f61; text-decoration: none; transition: background-color 160ms ease; }
 	.account-fundraiser:hover { background: #f1e2ef; }
 	.account-fundraiser:focus-visible { outline: 3px solid #7d297f; outline-offset: 3px; }
-	.account-fundraiser-title { display: block; color: #1c1b1b; font: 700 16px/21px 'Hanken Grotesk', sans-serif; }
-	.account-fundraiser-text { display: block; margin-top: 2px; color: #50434e; font: 400 13px/18px Inter, sans-serif; }
+	.account-fundraiser-title { display: block; color: #1c1b1b; font: 700 16px/21px var(--font-hanken); }
+	.account-fundraiser-text { display: block; margin-top: 2px; color: #50434e; font: 400 13px/18px var(--font-inter); }
 	.account-order-action .ui-icon { width: 18px; height: 18px; }
 </style>

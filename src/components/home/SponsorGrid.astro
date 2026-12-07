@@ -1,8 +1,13 @@
 ---
+import { Image } from 'astro:assets';
+import diferensia from '../../assets/mitra/diferensia.png';
+import kitabisa from '../../assets/mitra/kitabisa.png';
+import raihMimpi from '../../assets/mitra/raih-mimpi.png';
+
 const mitraList = [
-  { file: 'raih-mimpi.png', alt: 'Raih Mimpi' },
-  { file: 'diferensia.png', alt: 'Diferensia' },
-  { file: 'kitabisa.png', alt: 'Kitabisa' },
+  { image: raihMimpi, alt: 'Raih Mimpi' },
+  { image: diferensia, alt: 'Diferensia' },
+  { image: kitabisa, alt: 'Kitabisa' },
 ];
 ---
 
@@ -14,11 +19,12 @@ const mitraList = [
     <div class="sponsor-grid" role="list">
       {mitraList.map((mitra) => (
         <div class="sponsor-item" role="listitem">
-          <img
-            src={`/mitra/${mitra.file}`}
+          {/* Lebar tampil maksimal 140 px; tinggi mengikuti rasio logo. */}
+          <Image
+            src={mitra.image}
             alt={`Logo ${mitra.alt}`}
-            width="160"
-            height="80"
+            width={140}
+            densities={[1, 2, 3]}
             loading="lazy"
             decoding="async"
             class="sponsor-logo"

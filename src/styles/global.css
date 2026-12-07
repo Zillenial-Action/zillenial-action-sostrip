@@ -1,3 +1,40 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Ikon Material Symbols, di-host sendiri: subset berisi ikon yang dipakai saja
+ * (daftar di src/assets/fonts/material-symbols.json, buat ulang dengan `npm run icons`).
+ * `block`: selama font dimuat ikon tidak tampil sebagai teks nama ikon.
+ */
+@font-face {
+	font-family: 'Material Symbols Outlined';
+	font-style: normal;
+	font-weight: 400 500;
+	font-display: block;
+	src: url('../assets/fonts/material-symbols.woff2') format('woff2');
+}
+
+/* Di layer components supaya utilitas seperti text-[20px] tetap bisa mengganti ukurannya. */
+@layer components {
+	.material-symbols-outlined {
+		font-family: 'Material Symbols Outlined';
+		font-weight: normal;
+		font-style: normal;
+		font-size: 24px;
+		line-height: 1;
+		letter-spacing: normal;
+		text-transform: none;
+		display: inline-block;
+		/* Kotak tetap 1em: sebelum font selesai dimuat, teks nama ikon (mis. "calendar_today")
+		   tidak melebarkan baris lalu menyusut lagi (layout shift). */
+		width: 1em;
+		height: 1em;
+		overflow: hidden;
+		white-space: nowrap;
+		word-wrap: normal;
+		direction: ltr;
+		font-feature-settings: 'liga';
+		-webkit-font-smoothing: antialiased;
+	}
+}

@@ -1,12 +1,13 @@
 ---
-const logoZA = '/logo_za.png';
+import { Image } from 'astro:assets';
+import logoZA from '../../assets/logo_za.png';
 ---
 
 <footer class="text-on-surface px-gutter pt-2 pb-2">
 	<div class="space-y-4">
 		<!-- Logo & Tagline -->
 		<div>
-			<img src={logoZA} alt="Zillenial Action" class="h-24 w-auto object-contain" loading="lazy" decoding="async" />
+			<Image src={logoZA} alt="Zillenial Action" width={96} height={96} densities={[1, 2, 3]} class="h-24 w-auto object-contain" loading="lazy" decoding="async" />
 			<p class="text-body-sm font-body-sm text-on-surface-variant max-w-xs">
 				Berbagi Kebaikan bersama Volunteer dalam rangkaian perjalanan yang seru !
 			</p>

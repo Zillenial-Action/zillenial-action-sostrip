@@ -22,6 +22,7 @@ function safeUrl(value: string): string | null {
  * - data-bind-src="field"   -> atribut src
  * - data-bind-alt="field"   -> atribut alt
  * - data-bind-href="field"  -> atribut href
+ * - data-bind-aria-label="field" -> atribut aria-label (nama aksesibel tautan kartu)
  */
 export function bind(root: ParentNode, data: Data): void {
 	// Sertakan root itu sendiri, bukan hanya turunannya (querySelectorAll melewatkan root).
@@ -45,6 +46,10 @@ export function bind(root: ParentNode, data: Data): void {
 	select('[data-bind-alt]').forEach((el) => {
 		const key = el.dataset.bindAlt;
 		if (key && data[key]) el.setAttribute('alt', String(data[key]));
+	});
+	select('[data-bind-aria-label]').forEach((el) => {
+		const key = el.dataset.bindAriaLabel;
+		if (key && data[key]) el.setAttribute('aria-label', String(data[key]));
 	});
 	select('[data-bind-href]').forEach((el) => {
 		const key = el.dataset.bindHref;

@@ -4,8 +4,9 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 ---
 
 <section class="relative z-20 -mt-[165px]" data-event-carousel data-reveal-scope>
-	<div class="flex justify-between items-center mb-md animate-reveal delay-200">
-		<h2 class="font-headline-md text-headline-md text-white">Rekomendasi Social Trip</h2>
+	<div class="flex justify-between items-center mb-md">
+		{/* tracking-tight 1%: di layar 412 px judul tetap satu baris, juga dengan font cadangan. */}
+		<h2 class="font-headline-md text-headline-md tracking-[-0.01em] text-white">Rekomendasi Social Trip</h2>
 		<div class="flex gap-sm">
 			<button
 				class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary transition-colors active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
@@ -29,9 +30,10 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 	</div>
 	<div
 		id="event-recommendations-list"
-		class="flex items-start overflow-x-auto gap-md no-scrollbar pb-sm -mx-gutter px-gutter animate-reveal delay-300 snap-x snap-mandatory scroll-px-gutter touch-pan-x cursor-grab select-none"
+		class="flex items-start overflow-x-auto gap-md no-scrollbar pb-sm -mx-gutter px-gutter snap-x snap-mandatory scroll-px-gutter touch-pan-x cursor-grab select-none"
 		role="list"
 		aria-label="Daftar rekomendasi event"
+		aria-busy="true"
 		data-rec-list
 	>
 		<SkeletonEventCard count={4} />
@@ -83,6 +85,15 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 		});
 	};
 
+	// Pesan kosong/error bukan item daftar: lepas role list (dan labelnya, yang tidak boleh ada
+	// pada elemen tanpa role) supaya struktur ARIA tetap sah.
+	const LIST_LABEL = 'Daftar rekomendasi event';
+	const showMessage = (list: HTMLElement) => {
+		list.removeAttribute('role');
+		list.removeAttribute('aria-label');
+		list.removeAttribute('aria-busy');
+	};
+
 	const load = async () => {
 		const list = document.querySelector('[data-rec-list]');
 		if (!(list instanceof HTMLElement) || list.dataset.recReady === 'true') return;
@@ -96,9 +107,14 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 				.map(mapListItemToEventDetail);
 
 			if (events.length === 0) {
+				showMessage(list);
 				list.innerHTML = '<p class="text-white/70 text-sm py-lg">Belum ada Social Trip tersedia.</p>';
 				return;
 			}
+
+			list.setAttribute('role', 'list');
+			list.setAttribute('aria-label', LIST_LABEL);
+			list.removeAttribute('aria-busy');
 
 			renderList(
 				'[data-rec-list]',
@@ -112,9 +128,11 @@ import SkeletonEventCard from '../ui/SkeletonEventCard.astro';
 					status: event.status,
 					price: event.tickets[0]?.priceLabel ?? '',
 					href: eventUrl(event.slug),
+					ariaLabel: `Lihat detail ${event.title}`,
 				})),
 			);
 		} catch {
+			showMessage(list);
 			renderLoadError(list, 'Rekomendasi belum bisa dimuat.', () => {
 				list.dataset.recReady = 'false';
 				load();

@@ -43,12 +43,12 @@ const { title, heading, intro, showFootnote = true } = Astro.props;
 <style>
 	:global(.auth-form) { display: grid; gap: 16px; }
 	:global(.auth-row) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-	:global(.auth-check) { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: #50434e; font: 400 13px/18px Inter, sans-serif; }
+	:global(.auth-check) { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: #50434e; font: 400 13px/18px var(--font-inter); }
 	:global(.auth-check input) { width: 18px; height: 18px; accent-color: #7d297f; }
 	:global(.auth-check input:focus-visible), :global(.auth-link:focus-visible) { outline: 3px solid #7d297f; outline-offset: 3px; }
-	:global(.auth-link) { color: #752177; font: 700 13px/18px Inter, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
-	:global(.auth-divider) { display: flex; align-items: center; gap: 12px; color: #50434e; font: 400 12px/18px Inter, sans-serif; }
+	:global(.auth-link) { color: #752177; font: 600 13px/18px var(--font-inter); text-decoration: underline; text-underline-offset: 3px; }
+	:global(.auth-divider) { display: flex; align-items: center; gap: 12px; color: #50434e; font: 400 12px/18px var(--font-inter); }
 	:global(.auth-divider::before), :global(.auth-divider::after) { content: ''; height: 1px; flex: 1; background: #d4c1cf; }
-	:global(.auth-muted) { color: #50434e; font: 400 13px/20px Inter, sans-serif; }
+	:global(.auth-muted) { color: #50434e; font: 400 13px/20px var(--font-inter); }
 	:global(.auth-center) { text-align: center; }
 </style>
