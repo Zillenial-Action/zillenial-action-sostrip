@@ -1,9 +1,18 @@
 ---
+import LoadingState from '../components/ui/LoadingState.astro';
 import Layout from '../layouts/Layout.astro';
+
+// Halaman ini juga disajikan untuk event yang belum punya halaman sendiri, jadi yang tampil lebih
+// dulu adalah loading. Pesan "tidak ditemukan" baru dibuka skrip di bawah bila alamatnya memang salah.
 ---
 
-<Layout title="Halaman Tidak Ditemukan | Zillenial Action" noindex>
-	<div class="flex min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
+<Layout title="Social Trip | Zillenial Action" noindex>
+	<div id="not-found-loading" class="flex min-h-screen flex-col items-center justify-center gap-md px-gutter">
+		<LoadingState label="Memuat..." />
+		<a class="late-link inline-flex min-h-11 items-center text-sm font-black text-primary underline" href="/events">Lihat Semua Social Trip</a>
+	</div>
+	<noscript><style is:inline>#not-found-loading { display: none; } #not-found { display: flex !important; }</style></noscript>
+	<div id="not-found" class="hidden min-h-screen flex-col items-center justify-center px-gutter pb-20 pt-16 text-center">
 		<div class="mb-lg flex h-24 w-24 items-center justify-center rounded-full bg-surface-container-low">
 			<span aria-hidden="true" class="material-symbols-outlined text-[52px] text-primary">explore_off</span>
 		</div>
@@ -30,6 +39,18 @@ import Layout from '../layouts/Layout.astro';
 	</div>
 </Layout>
 
+<style>
+	/* Jalan keluar bila skrip halaman gagal dimuat (koneksi putus) dan loading tidak pernah selesai. */
+	.late-link {
+		visibility: hidden;
+		animation: late-link 0s 8s forwards;
+	}
+
+	@keyframes late-link {
+		to { visibility: visible; }
+	}
+</style>
+
 <script>
 	import { eventFallbackUrl, slugFromEventPath } from '../lib/eventUrl';
 
@@ -39,5 +60,9 @@ import Layout from '../layouts/Layout.astro';
 	if (slug) {
 		const extra = window.location.search.replace(/^\?/, '');
 		window.location.replace(eventFallbackUrl(slug) + (extra ? `&${extra}` : ''));
+	} else {
+		document.title = 'Halaman Tidak Ditemukan | Zillenial Action';
+		document.getElementById('not-found-loading')?.remove();
+		document.getElementById('not-found')?.classList.replace('hidden', 'flex');
 	}
 </script>
