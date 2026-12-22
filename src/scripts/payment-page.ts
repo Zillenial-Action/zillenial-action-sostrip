@@ -7,8 +7,9 @@ import { formatDateMedium, formatRupiah } from '../lib/format';
 import { formatCountdown, parseExpiry } from '../lib/paymentDeadline';
 import { bankCodeFor, bankName, channelLabel, hasUsableInstructions, howToFor, parseStep, type HowToGroup } from '../lib/payment/instructions';
 import { startStatusPolling } from '../lib/payment/statusPoll';
-import { paymentUrl, readPaymentParams, successUrl } from '../lib/payment/urls';
+import { paymentUrl, readPaymentParams, resultUrl } from '../lib/payment/urls';
 import { trackInitiateCheckout } from '../lib/pixel';
+import { setupMethodSwitch } from './payment-method-switch';
 
 const CONFIRM_IDLE = { icon: 'check_circle', label: 'Saya Sudah Bayar' } as const;
 const COPY_IDLE = { icon: 'content_copy', label: 'Salin', iconSizeClass: 'text-[16px]' } as const;
@@ -24,6 +25,8 @@ interface PageState {
 	eventSlug: string;
 	/** True setelah instruksi dirender, supaya "Coba lagi" tidak memasang listener dua kali. */
 	rendered: boolean;
+	hideMethodSwitch: () => void;
+	replacement?: TransaksiStatus['pengganti'];
 }
 
 // ── Panduan cara bayar ──────────────────────────────────────────────────────
@@ -218,6 +221,7 @@ function showExpired(state: PageState): void {
 
 	toggleHidden(byId('payment-instruction-section'), true);
 	toggleHidden(byId('confirm-section'), true);
+	state.hideMethodSwitch();
 	toggleHidden(byId('payment-expired'), false);
 
 	const reorder = byId<HTMLAnchorElement>('expired-reorder-link');
@@ -249,12 +253,17 @@ function startCountdown(state: PageState): void {
 // ── Status ──────────────────────────────────────────────────────────────────
 
 function goToResult(state: PageState, status: 'Success' | 'Failed'): void {
-	window.location.href = status === 'Success'
-		? successUrl(state.orderId)
-		: paymentUrl('/payment/failed', state.orderId, state.accessToken);
+	const url = resultUrl(state, status, state.replacement);
+	// Pesanan yang sudah diganti tidak boleh dibuka lagi lewat tombol Kembali.
+	if (state.replacement) window.location.replace(url);
+	else window.location.href = url;
 }
 
-const fetchStatus = async (state: PageState) => (await api.transaksi.status(state.orderId, state.accessToken)).data.status_pembayaran;
+async function fetchStatus(state: PageState): Promise<TransaksiStatus['status_pembayaran']> {
+	const { data } = await api.transaksi.status(state.orderId, state.accessToken);
+	state.replacement = data.pengganti;
+	return data.status_pembayaran;
+}
 
 /** Tombol "Saya Sudah Bayar": cek sekali sekarang; konfirmasi otomatis tetap dari polling. */
 function setupConfirmButton(state: PageState): void {
@@ -299,13 +308,17 @@ async function load(state: PageState): Promise<void> {
 	renderSummary(data);
 
 	if (data.status_pembayaran !== 'Pending') {
+		state.replacement = data.pengganti;
 		goToResult(state, data.status_pembayaran);
 		return;
 	}
 	if (state.rendered) return;
 	state.rendered = true;
 
-	trackInitiateCheckout({ id: String(data.event.id), name: data.event.name, value: data.total_pembayaran }, state.orderId);
+	// Hasil ganti metode bukan checkout baru: sudah tercatat di pixel lewat pesanan sebelumnya.
+	if (!data.hasil_ganti_metode) {
+		trackInitiateCheckout({ id: String(data.event.id), name: data.event.name, value: data.total_pembayaran }, state.orderId);
+	}
 
 	const instructions = data.payment_instructions ?? {};
 	if (!hasUsableInstructions(data.payment_channel, instructions)) {
@@ -315,13 +328,23 @@ async function load(state: PageState): Promise<void> {
 
 	renderInstructions(data.payment_channel, instructions);
 	state.deadline = parseExpiry(instructions.expiry_time);
-	startCountdown(state);
-	startStatusPolling({
+
+	const startPolling = () => startStatusPolling({
 		fetchStatus: () => fetchStatus(state),
 		onSettled: (status) => goToResult(state, status),
 		getDeadline: () => state.deadline,
 		isHidden: () => document.hidden,
 	});
+	let stopPolling = startPolling();
+	state.hideMethodSwitch = setupMethodSwitch({
+		orderId: state.orderId,
+		accessToken: state.accessToken,
+		order: data,
+		pausePolling: () => stopPolling(),
+		resumePolling: () => { stopPolling = startPolling(); },
+	});
+	// Setelah tombol ganti metode: bila batas waktu sudah lewat, tombolnya ikut disembunyikan.
+	startCountdown(state);
 }
 
 export function initPaymentPage(): void {
@@ -331,7 +354,7 @@ export function initPaymentPage(): void {
 		return;
 	}
 
-	const state: PageState = { orderId, accessToken, deadline: null, expired: false, eventSlug: '', rendered: false };
+	const state: PageState = { orderId, accessToken, deadline: null, expired: false, eventSlug: '', rendered: false, hideMethodSwitch: () => {} };
 	setText('order-id', orderId);
 	setupConfirmButton(state);
 	byId('payment-retry-btn')?.addEventListener('click', () => {

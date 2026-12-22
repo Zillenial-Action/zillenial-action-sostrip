@@ -5,6 +5,8 @@ export interface ModalOptions {
 	/** Dipanggil tepat sebelum modal terlihat (mis. mengisi isinya). */
 	onOpen?: () => void;
 	onClose?: () => void;
+	/** Kembalikan false untuk menahan modal tetap terbuka (mis. selagi permintaan berjalan). */
+	canClose?: () => boolean;
 	/** Elemen yang difokuskan saat dibuka; default-nya elemen fokus pertama di dalam modal. */
 	initialFocus?: () => HTMLElement | null;
 	/**
@@ -20,7 +22,7 @@ export interface ModalController {
 	isOpen: () => boolean;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -55,7 +57,7 @@ export function createModal(modal: HTMLElement, options: ModalOptions = {}): Mod
 	};
 
 	const closeModal = () => {
-		if (!open) return;
+		if (!open || options.canClose?.() === false) return;
 		open = false;
 		modal.setAttribute('aria-hidden', 'true');
 		document.body.style.overflow = '';

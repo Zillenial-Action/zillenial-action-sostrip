@@ -1,0 +1,87 @@
+---
+import SkeletonPaymentMethod from '../ui/SkeletonPaymentMethod.astro';
+import PaymentMethodTemplates from './PaymentMethodTemplates.astro';
+---
+
+<!-- Tombol dan modal "Ganti metode pembayaran" di halaman bayar. Logikanya di scripts/payment-method-switch.ts. -->
+<section class="hidden" id="switch-method-section">
+	<button
+		class="flex min-h-11 w-full items-center justify-center gap-sm rounded-2xl border border-outline-variant bg-white px-lg py-md text-sm font-black text-on-surface transition-all active:scale-[0.98]"
+		type="button"
+		id="switch-method-btn"
+		aria-haspopup="dialog"
+	>
+		<span aria-hidden="true" class="material-symbols-outlined text-[18px]">payments</span>
+		Ganti Metode Pembayaran
+	</button>
+
+	<div
+		class="fixed inset-0 z-50 hidden px-gutter py-lg"
+		id="switch-method-modal"
+		aria-hidden="true"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="switch-method-title"
+	>
+		<button
+			type="button"
+			class="absolute inset-0 h-full w-full bg-black/45"
+			data-switch-close
+			tabindex="-1"
+			aria-label="Tutup modal ganti metode pembayaran"
+		></button>
+		<div class="relative mx-auto flex max-h-[85vh] w-full max-w-[430px] flex-col overflow-hidden rounded-2xl bg-background shadow-[0_24px_80px_-32px_rgba(0,0,0,0.55)]">
+			<div class="flex items-start justify-between gap-sm border-b border-outline-variant/30 bg-white px-md py-sm">
+				<h2 id="switch-method-title" class="font-headline-md text-headline-md text-on-surface">Ganti metode pembayaran</h2>
+				<button
+					type="button"
+					class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant disabled:pointer-events-none disabled:opacity-60"
+					id="switch-method-close"
+					data-switch-close
+					aria-label="Tutup"
+				>
+					<span aria-hidden="true" class="material-symbols-outlined text-[20px]">close</span>
+				</button>
+			</div>
+
+			<div class="space-y-md overflow-y-auto p-md">
+				<div class="flex gap-xs rounded-2xl border border-error/20 bg-error-container/10 p-sm">
+					<span aria-hidden="true" class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-error">warning</span>
+					<p class="text-body-sm text-on-surface-variant">
+						Nomor atau QR pembayaran yang sekarang tidak berlaku lagi setelah diganti. <strong>Kalau sudah transfer, jangan
+						ganti metode.</strong>
+					</p>
+				</div>
+				<div class="space-y-md" id="switch-method-list">
+					<SkeletonPaymentMethod count={3} />
+				</div>
+			</div>
+
+			<div class="space-y-sm border-t border-outline-variant/30 bg-white px-md py-sm">
+				<div class="flex items-center justify-between" aria-live="polite">
+					<span class="text-sm text-on-surface-variant">Total baru</span>
+					<span class="text-base font-black text-primary" id="switch-method-total">—</span>
+				</div>
+				<div class="flex gap-sm">
+					<button
+						type="button"
+						class="flex min-h-11 flex-1 items-center justify-center rounded-full border border-outline-variant bg-white px-md text-sm font-black text-on-surface disabled:pointer-events-none disabled:opacity-60"
+						data-switch-close
+					>
+						Batal
+					</button>
+					<button
+						type="button"
+						class="flex min-h-11 flex-1 items-center justify-center gap-xs rounded-full bg-primary px-md text-sm font-black text-white disabled:pointer-events-none disabled:opacity-60"
+						id="switch-method-submit"
+						disabled
+					>
+						Pakai Metode Ini
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<PaymentMethodTemplates />
+</section>

@@ -3,6 +3,7 @@
 // maupun header Referer.
 
 const TOKEN_KEY = 'payment_access_token_';
+const VOUCHER_ORDER_KEY = 'payment_voucher_order';
 
 const storage = {
 	get(key: string): string {
@@ -50,4 +51,54 @@ export function readPaymentParams(location: Pick<Location, 'search' | 'hash'> = 
 	if (fromUrl) storage.set(TOKEN_KEY + orderId, fromUrl);
 
 	return { orderId, accessToken: fromUrl || storage.get(TOKEN_KEY + orderId) };
+}
+
+/** Backend menolak voucher yang dipakai ulang berdasarkan event, kode, dan email pemesan. */
+export interface VoucherUse {
+	eventSlug: string;
+	voucherCode: string;
+	email: string;
+}
+
+const voucherKey = (use: VoucherUse): string => [use.eventSlug, use.voucherCode, use.email].map((part) => part.trim().toLowerCase()).join('|');
+
+interface VoucherOrder extends PaymentParams {
+	use: string;
+}
+
+function readVoucherOrder(): VoucherOrder | null {
+	try {
+		const order = JSON.parse(storage.get(VOUCHER_ORDER_KEY)) as Partial<VoucherOrder> | null;
+		return order?.orderId && order.accessToken && order.use ? (order as VoucherOrder) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Ingat pesanan bervoucher di tab ini, supaya pembeli yang mencoba voucher itu lagi bisa diarahkan ke sana. */
+export function rememberVoucherOrder(order: PaymentParams, use: VoucherUse): void {
+	storage.set(VOUCHER_ORDER_KEY, JSON.stringify({ ...order, use: voucherKey(use) }));
+}
+
+/** URL halaman bayar pesanan yang memegang voucher ini; kosong bila tidak dibuat di tab ini. */
+export function voucherOrderUrl(use: VoucherUse): string {
+	const order = readVoucherOrder();
+	return order?.use === voucherKey(use) ? paymentUrl('/payment', order.orderId, order.accessToken) : '';
+}
+
+/** URL pesanan pengganti setelah metode pembayaran diganti. Pesanan lama yang diingat ikut dialihkan. */
+export function replacementUrl(oldOrderId: string, replacement: PaymentParams): string {
+	const remembered = readVoucherOrder();
+	if (remembered?.orderId === oldOrderId) {
+		storage.set(VOUCHER_ORDER_KEY, JSON.stringify({ ...remembered, ...replacement }));
+	}
+	return paymentUrl('/payment', replacement.orderId, replacement.accessToken);
+}
+
+/** Halaman tujuan setelah status pesanan final. */
+export function resultUrl(order: PaymentParams, status: 'Success' | 'Failed', replacement?: { order_id: string; access_token: string } | null): string {
+	if (status === 'Success') return successUrl(order.orderId);
+	return replacement
+		? replacementUrl(order.orderId, { orderId: replacement.order_id, accessToken: replacement.access_token })
+		: paymentUrl('/payment/failed', order.orderId, order.accessToken);
 }

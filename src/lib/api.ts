@@ -106,10 +106,11 @@ export interface CheckoutResponse {
 	success: boolean;
 	order_id: string;
 	access_token?: string;
-	snap_token: string;
+	snap_token?: string;
 	payment_channel?: PaymentChannel | null;
 	payment_instructions?: PaymentInstructions | null;
 	message?: string;
+	code?: string;
 }
 
 export interface Customer {
@@ -188,6 +189,11 @@ export interface TransaksiStatus {
 	biaya_layanan?: number;
 	total_pembayaran: number;
 	jumlah_tiket: number;
+	payment_method_id?: number | null;
+	/** Terisi bila metode pembayarannya sudah diganti: pesanan ini Failed dan dilanjutkan di pesanan lain. */
+	pengganti?: { order_id: string; access_token: string } | null;
+	/** True bila pesanan ini dibuat lewat ganti metode, bukan checkout baru. */
+	hasil_ganti_metode?: boolean;
 	payment_channel?: PaymentChannel | null;
 	payment_instructions?: PaymentInstructions | null;
 	event: {
@@ -279,12 +285,13 @@ export type CheckoutResult =
 	| { kind: 'ok'; data: CheckoutResponse }
 	| { kind: 'network' }
 	| { kind: 'invalid-response'; status: number }
-	| { kind: 'rejected'; message: string };
+	/** `code` hanya ada bila penolakan punya tindak lanjut khusus: 'voucher_pending', 'in_progress', 'rate_limited'. */
+	| { kind: 'rejected'; message: string; code?: string };
 
-async function submitCheckout(body: CheckoutBody): Promise<CheckoutResult> {
+async function submitOrder(path: string, body: unknown): Promise<CheckoutResult> {
 	let res: Response;
 	try {
-		res = await fetch(`${base()}/api/checkout`, {
+		res = await fetch(`${base()}${path}`, {
 			method: 'POST',
 			// Token customer opsional: pesanan tercatat di akun jika sedang login.
 			headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...customerAuthHeader() },
@@ -293,6 +300,11 @@ async function submitCheckout(body: CheckoutBody): Promise<CheckoutResult> {
 	} catch (error) {
 		console.error('[checkout] request gagal terkirim / respons diblokir', error);
 		return { kind: 'network' };
+	}
+
+	// Pesan bawaan pembatas permintaan berbahasa Inggris.
+	if (res.status === 429) {
+		return { kind: 'rejected', message: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.', code: 'rate_limited' };
 	}
 
 	// Baca sebagai teks dulu supaya respons non-JSON tidak dilaporkan sebagai kesalahan jaringan.
@@ -310,7 +322,9 @@ async function submitCheckout(body: CheckoutBody): Promise<CheckoutResult> {
 		return { kind: 'invalid-response', status: res.status };
 	}
 
-	if (!res.ok || !data.success) return { kind: 'rejected', message: data.message ?? 'Checkout gagal. Coba lagi.' };
+	if (!res.ok || !data.success) {
+		return { kind: 'rejected', message: data.message ?? 'Checkout gagal. Coba lagi.', code: data.code };
+	}
 	return { kind: 'ok', data: data as CheckoutResponse };
 }
 
@@ -336,13 +350,16 @@ export const api = {
 			postJson<VoucherValidateResponse>('/api/voucher/validate', body),
 	},
 	checkout: {
-		create: submitCheckout,
+		create: (body: CheckoutBody) => submitOrder('/api/checkout', body),
 	},
 	transaksi: {
 		status: (invoice: string, token?: string) => {
 			const query = token ? `?token=${encodeURIComponent(token)}` : '';
 			return apiFetch<{ data: TransaksiStatus }>(`/api/transaksi/${encodeURIComponent(invoice)}${query}`);
 		},
+		/** Pesanan lama diganti pesanan baru dengan nomor dan token baru; permintaan ulang mengembalikan pengganti yang sama. */
+		changePaymentMethod: (invoice: string, token: string, paymentMethodId: number) =>
+			submitOrder(`/api/transaksi/${encodeURIComponent(invoice)}/payment-method`, { token, payment_method_id: paymentMethodId }),
 	},
 	auth: {
 		register: (body: { name: string; email: string; password: string; password_confirmation: string }) =>

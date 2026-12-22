@@ -1,0 +1,24 @@
+---
+// Kerangka satu kelompok dan satu opsi metode pembayaran; diisi lib/payment/methodList.ts.
+---
+
+<template data-pm-group-tpl>
+	<section class="space-y-sm" data-pm-group>
+		<div class="flex items-center justify-between gap-sm">
+			<h3 class="text-[11px] font-black uppercase tracking-[0.08em] text-on-surface-variant" data-pm-group-title></h3>
+			<span class="rounded-full bg-surface-container-low px-2 py-0.5 text-[10px] font-bold text-on-surface-variant" data-pm-group-count></span>
+		</div>
+		<div class="space-y-sm" data-pm-group-items></div>
+	</section>
+</template>
+
+<template data-pm-tpl>
+	<label class="flex cursor-pointer items-center gap-sm rounded-xl border border-outline-variant bg-surface p-sm transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-container/30">
+		<input type="radio" name="payment_method_id" class="h-4 w-4 accent-primary" data-pm-radio />
+		<img class="hidden h-6 w-auto max-w-[72px] object-contain" loading="lazy" data-pm-image data-bind-src="image" data-bind-alt="name" />
+		<span class="flex flex-1 flex-col">
+			<span class="text-sm font-bold text-on-surface" data-bind="name"></span>
+			<span class="hidden text-[11px] font-semibold text-on-surface-variant" data-pm-fee></span>
+		</span>
+	</label>
+</template>

@@ -77,10 +77,10 @@ import Layout from '../../layouts/Layout.astro';
 </Layout>
 
 <script>
-	import { api } from '../../lib/api';
+	import { api, type TransaksiStatus } from '../../lib/api';
 	import { byId, setBusy, setIdle, setText, toggleHidden } from '../../lib/dom';
 	import { formatCountdown, parseExpiry } from '../../lib/paymentDeadline';
-	import { paymentUrl, readPaymentParams, successUrl } from '../../lib/payment/urls';
+	import { paymentUrl, readPaymentParams, resultUrl } from '../../lib/payment/urls';
 
 	const { orderId, accessToken } = readPaymentParams();
 	const CHECK_IDLE = { icon: 'sync', label: 'Cek Status Pembayaran' } as const;
@@ -90,8 +90,8 @@ import Layout from '../../layouts/Layout.astro';
 	const retryLink = byId<HTMLAnchorElement>('retry-payment-link');
 	if (retryLink && orderId) retryLink.href = paymentUrl('/payment', orderId, accessToken);
 
-	const goToResult = (status: 'Success' | 'Failed') => {
-		window.location.replace(status === 'Success' ? successUrl(orderId) : paymentUrl('/payment/failed', orderId, accessToken));
+	const goToResult = (status: 'Success' | 'Failed', replacement: TransaksiStatus['pengganti']) => {
+		window.location.replace(resultUrl({ orderId, accessToken }, status, replacement));
 	};
 
 	const statusMessage = byId('check-status-message');
@@ -112,9 +112,9 @@ import Layout from '../../layouts/Layout.astro';
 		setBusy(checkButton, 'Memeriksa...');
 		setStatusMessage('Memeriksa status pembayaran...');
 		try {
-			const status = (await api.transaksi.status(orderId, accessToken)).data.status_pembayaran;
-			if (status !== 'Pending') {
-				goToResult(status);
+			const { data } = await api.transaksi.status(orderId, accessToken);
+			if (data.status_pembayaran !== 'Pending') {
+				goToResult(data.status_pembayaran, data.pengganti);
 				return;
 			}
 			setStatusMessage('Pembayaran masih menunggu konfirmasi otomatis.');
@@ -147,7 +147,7 @@ import Layout from '../../layouts/Layout.astro';
 	if (orderId) {
 		api.transaksi.status(orderId, accessToken).then((res) => {
 			if (res.data.status_pembayaran !== 'Pending') {
-				goToResult(res.data.status_pembayaran);
+				goToResult(res.data.status_pembayaran, res.data.pengganti);
 				return;
 			}
 			const deadline = parseExpiry(res.data.payment_instructions?.expiry_time);
