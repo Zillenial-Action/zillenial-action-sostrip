@@ -1,4 +1,5 @@
 ---
+import PaymentMethodSwitch from '../components/checkout/PaymentMethodSwitch.astro';
 import LoadingState from '../components/ui/LoadingState.astro';
 import Layout from '../layouts/Layout.astro';
 ---
@@ -273,6 +274,8 @@ import Layout from '../layouts/Layout.astro';
 				Klik setelah menyelesaikan transfer. Pembayaran diverifikasi otomatis.
 			</p>
 		</section>
+
+		<PaymentMethodSwitch />
 	</div>
 </Layout>
 

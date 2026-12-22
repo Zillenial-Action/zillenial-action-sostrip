@@ -53,6 +53,23 @@ const skeleton: EventDetail = {
 			Event ini sudah Sold Out. Checkout tidak tersedia.
 		</p>
 
+		<div
+			class="hidden rounded-2xl border border-primary/30 bg-primary-container/30 p-md"
+			id="pending-order-notice"
+			role="alert"
+			tabindex="-1"
+		>
+			<p class="text-sm font-black text-on-surface">Kamu masih punya pesanan yang belum dibayar</p>
+			<p class="mt-xs text-body-sm text-on-surface-variant" id="pending-order-message"></p>
+			<a
+				class="mt-sm inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-md text-center text-sm font-black text-on-primary"
+				href="/events"
+				id="pending-order-link"
+			>
+				Buka pesanan
+			</a>
+		</div>
+
 		<CheckoutOrderSummary />
 		<CheckoutTicketSelector />
 		<CheckoutPersonalForm />
@@ -64,128 +81,18 @@ const skeleton: EventDetail = {
 </Layout>
 
 <script>
-	import { api } from '../../lib/api';
-	import type { CheckoutAttendee, CheckoutBody, PaymentMethod } from '../../lib/api';
-	import { setBusy, setIdle } from '../../lib/dom';
+	import { api, customerAuthHeader } from '../../lib/api';
+	import type { CheckoutAttendee, CheckoutBody } from '../../lib/api';
+	import { byId, setBusy, setIdle, setText, toggleHidden } from '../../lib/dom';
 	import { eventUrl } from '../../lib/eventUrl';
 	import { formatRupiah as fmt } from '../../lib/format';
-	import { paymentUrl } from '../../lib/payment/urls';
+	import { renderPaymentMethods } from '../../lib/payment/methodList';
+	import { paymentUrl, rememberVoucherOrder, voucherOrderUrl } from '../../lib/payment/urls';
 	import { calculateServiceFee, readServiceFee, serviceFeeRateLabel } from '../../lib/serviceFee';
 	import { mapToEventDetail } from '../../lib/mappers';
 	import { bind, queryParam } from '../../lib/csr';
 	import { getUtm } from '../../lib/utm';
 	import { getMetaIds, trackAddToCart } from '../../lib/pixel';
-
-	const PAYMENT_GROUPS = [
-		{ key: 'va', title: 'Virtual Account' },
-		{ key: 'ewallet', title: 'E-Wallet' },
-		{ key: 'qris', title: 'QRIS' },
-		{ key: 'card', title: 'Kartu Kredit / Debit' },
-		{ key: 'other', title: 'Metode Lain' },
-	] as const;
-
-	type PaymentGroupKey = typeof PAYMENT_GROUPS[number]['key'];
-
-	const groupPaymentMethod = (method: PaymentMethod): PaymentGroupKey => {
-		const channel = method.midtrans_payment_type ?? '';
-		const text = `${method.name} ${method.type} ${channel}`.toLowerCase();
-
-		if (
-			channel === 'bank_transfer' ||
-			channel === 'echannel' ||
-			text.includes('virtual account') ||
-			text.includes('bill payment')
-		) return 'va';
-
-		if (
-			channel === 'gopay' ||
-			channel === 'shopeepay' ||
-			text.includes('gopay') ||
-			text.includes('shopee') ||
-			text.includes('wallet') ||
-			text.includes('e-wallet')
-		) return 'ewallet';
-
-		if (channel === 'qris' || text.includes('qris')) return 'qris';
-
-		if (
-			text.includes('credit') ||
-			text.includes('debit') ||
-			text.includes('kartu') ||
-			text.includes('card')
-		) return 'card';
-
-		return 'other';
-	};
-
-	const renderPaymentMethods = (paymentMethods: PaymentMethod[]) => {
-		const list = document.querySelector('[data-pm-list]');
-		const groupTpl = document.querySelector<HTMLTemplateElement>('[data-pm-group-tpl]');
-		const itemTpl = document.querySelector<HTMLTemplateElement>('[data-pm-tpl]');
-
-		if (!(list instanceof HTMLElement) || !groupTpl?.content.firstElementChild || !itemTpl?.content.firstElementChild) return;
-
-		if (paymentMethods.length === 0) {
-			list.innerHTML = '<p class="text-sm text-on-surface-variant">Tidak ada metode pembayaran yang tersedia.</p>';
-			return;
-		}
-
-		const grouped = new Map<PaymentGroupKey, PaymentMethod[]>(
-			PAYMENT_GROUPS.map((group) => [group.key, []]),
-		);
-
-		paymentMethods.forEach((method) => {
-			grouped.get(groupPaymentMethod(method))?.push(method);
-		});
-
-		list.innerHTML = '';
-		let optionIndex = 0;
-
-		PAYMENT_GROUPS.forEach((group) => {
-			const methods = grouped.get(group.key) ?? [];
-			if (!methods.length) return;
-
-			const groupNode = groupTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-			const title = groupNode.querySelector('[data-pm-group-title]');
-			const count = groupNode.querySelector('[data-pm-group-count]');
-			const items = groupNode.querySelector('[data-pm-group-items]');
-
-			groupNode.dataset.pmGroupKey = group.key;
-			if (title instanceof HTMLElement) title.textContent = group.title;
-			if (count instanceof HTMLElement) count.textContent = `${methods.length} metode`;
-
-			methods.forEach((method) => {
-				const itemNode = itemTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-				bind(itemNode, { name: method.name, image: method.image ?? '' });
-
-				const radio = itemNode.querySelector('[data-pm-radio]');
-				const fee = method.biaya_layanan ?? { tipe: 'none', nilai: 0 };
-				if (radio instanceof HTMLInputElement) {
-					radio.value = String(method.id);
-					radio.dataset.feeTipe = fee.tipe;
-					radio.dataset.feeNilai = String(fee.nilai);
-					radio.checked = optionIndex === 0;
-					radio.required = optionIndex === 0;
-				}
-
-				const feeLabel = itemNode.querySelector('[data-pm-fee]');
-				const rate = serviceFeeRateLabel(fee);
-				if (feeLabel instanceof HTMLElement && rate) {
-					feeLabel.textContent = `+ Biaya layanan ${rate}`;
-					feeLabel.classList.remove('hidden');
-				}
-
-				const img = itemNode.querySelector('[data-pm-image]');
-				if (img instanceof HTMLImageElement && method.image) img.classList.remove('hidden');
-				else if (img) img.remove();
-
-				items?.appendChild(itemNode);
-				optionIndex++;
-			});
-
-			list.appendChild(groupNode);
-		});
-	};
 
 	const updateCheckoutSoldOutState = (soldOut: boolean) => {
 		const notice = document.querySelector('[data-sold-out-notice]');
@@ -369,8 +276,36 @@ const skeleton: EventDetail = {
 				meta: getMetaIds(),
 			};
 
+			const voucherUse = { eventSlug: body.event_slug, voucherCode: appliedVoucherCode, email: pengunjung[0].email };
+
+			toggleHidden(byId('pending-order-notice'), true);
 			const result = await api.checkout.create(body);
 			if (result.kind !== 'ok') {
+				// Voucher masih dipegang pesanan pembeli ini yang belum dibayar: bawa ke pesanan itu,
+				// karena metode pembayarannya bisa diganti di sana.
+				const voucherPending = result.kind === 'rejected' && result.code === 'voucher_pending';
+				const orderUrl = voucherPending ? voucherOrderUrl(voucherUse) : '';
+				const rejectedMessage = result.kind === 'rejected' ? result.message : '';
+				// Pesanan dari tab atau perangkat lain hanya bisa dibuka lewat akun.
+				const pendingUrl = orderUrl || (voucherPending && 'Authorization' in customerAuthHeader() ? '/akun' : '');
+				const notice = byId('pending-order-notice');
+				if (pendingUrl && notice) {
+					byId<HTMLAnchorElement>('pending-order-link')?.setAttribute('href', pendingUrl);
+					// Tanpa tautan langsung, pesanannya belum tentu tercatat di akun ini: petunjuk backend tetap ditampilkan.
+					setText(
+						'pending-order-message',
+						orderUrl
+							? 'Voucher ini sedang dipakai di pesanan itu. Buka pesanannya untuk membayar atau mengganti metode pembayaran, tanpa mengisi ulang data.'
+							: `${rejectedMessage} Kalau pesanannya dibuat dengan akun ini, kamu bisa membukanya dari halaman akun.`,
+					);
+					setText('pending-order-link', orderUrl ? 'Buka pesanan' : 'Lihat pesanan di akun');
+					toggleHidden(notice, false);
+					notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					notice.focus({ preventScroll: true });
+					resetBtn();
+					return;
+				}
+
 				// Pada respons tidak valid pesanan bisa saja sudah tercatat, jadi jangan menyuruh
 				// pembeli langsung mengulang.
 				window.toast.error(
@@ -390,6 +325,8 @@ const skeleton: EventDetail = {
 				resetBtn();
 				return;
 			}
+
+			if (body.voucher_code) rememberVoucherOrder({ orderId: order_id, accessToken: access_token }, voucherUse);
 
 			// Channel VA/QRIS/e-wallet → halaman instruksi bayar dengan polling status backend.
 			window.toast.success('Pesanan dibuat. Mengarahkan ke halaman pembayaran…', { title: 'Berhasil', duration: 2500 });
@@ -431,7 +368,8 @@ const skeleton: EventDetail = {
 				detail: { sizes: eventRes.data.ada_baju ? (eventRes.data.ukuran_baju ?? []) : [] },
 			}));
 
-			renderPaymentMethods(paymentMethods);
+			const methodList = document.querySelector<HTMLElement>('[data-pm-list]');
+			if (methodList) renderPaymentMethods(methodList, paymentMethods, { selectFirst: true });
 			document.dispatchEvent(new CustomEvent('checkout:payment-methods-rendered'));
 
 			// Isi dataset form untuk skrip harga & submit
